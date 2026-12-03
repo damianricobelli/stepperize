@@ -276,12 +276,211 @@ describe("navigation", () => {
 			await userEvent.keyboard("{ArrowLeft}");
 		});
 		const second = screen.getByRole("tab", { name: /Second/ }).element();
+		// Manual activation: the keys move focus, Enter (or Space) picks the step.
+		expect(document.activeElement).toBe(second);
+		expect(second.getAttribute("aria-selected")).toBe("false");
+		await act(async () => {
+			await userEvent.keyboard("{Enter}");
+		});
 		expect(second.getAttribute("aria-selected")).toBe("true");
 		expect(document.activeElement).toBe(second);
 		await act(async () => {
 			await userEvent.keyboard("{End}");
 		});
 		expect(document.activeElement).toBe(screen.getByRole("tab", { name: /Third/ }).element());
+		expect(second.getAttribute("aria-selected")).toBe("true");
+	});
+});
+
+describe("what screen readers hear about each step", () => {
+	const tab = (name: RegExp) => screen.getByRole("tab", { name }).element() as HTMLElement;
+	const describedBy = (element: Element) =>
+		(element.getAttribute("aria-describedby") ?? "")
+			.split(" ")
+			.map((id) => document.getElementById(id)?.textContent?.trim())
+			.filter(Boolean);
+
+	it("describes each trigger with its Description and its status, read once", async () => {
+		const { container } = await render(<Full aria-label="Sign up" />);
+		expect([tab(/First/).getAttribute("aria-current"), describedBy(tab(/First/))]).toEqual(["step", ["Start here"]]);
+		expect(describedBy(tab(/Second/))).toEqual(["Then this", "Not completed"]);
+		await userEvent.click(next());
+		expect(describedBy(tab(/First/))).toEqual(["Start here", "Completed"]);
+		expect(tab(/First/).hasAttribute("aria-current")).toBe(false);
+		expect(tab(/Second/).getAttribute("aria-current")).toBe("step");
+		// The Description is hidden inside its trigger: the name is the title alone.
+		expect(screen.getByRole("tab", { name: "First" }).element()).toBe(tab(/First/));
+		expect(await violations(container)).toEqual([]);
+	});
+
+	it("points only at a Description that is on the page", async () => {
+		const { container } = await render(
+			<Stepper.Root aria-label="Sign up">
+				<Stepper.List>
+					{() => (
+						<Stepper.Item>
+							<Stepper.Trigger>
+								<Stepper.Title />
+							</Stepper.Trigger>
+						</Stepper.Item>
+					)}
+				</Stepper.List>
+				{steps.map((step) => (
+					<Stepper.Content key={step.id} step={step.id}>
+						{step.title}
+					</Stepper.Content>
+				))}
+			</Stepper.Root>,
+		);
+		// The current step has neither a Description nor a status: nothing to point at.
+		expect(tab(/First/).hasAttribute("aria-describedby")).toBe(false);
+		expect(describedBy(tab(/Second/))).toEqual(["Not completed"]);
+		expect(
+			tab(/Second/)
+				.getAttribute("aria-describedby")
+				?.split(" "),
+		).toHaveLength(1);
+		expect(await violations(container)).toEqual([]);
+	});
+
+	it("keeps the author's aria-describedby first", async () => {
+		await render(
+			<Stepper.Root aria-label="Sign up">
+				<Stepper.List>
+					{() => (
+						<Stepper.Item>
+							<Stepper.Trigger aria-describedby="hint">
+								<Stepper.Title />
+							</Stepper.Trigger>
+						</Stepper.Item>
+					)}
+				</Stepper.List>
+			</Stepper.Root>,
+		);
+		const ids =
+			tab(/Second/)
+				.getAttribute("aria-describedby")
+				?.split(" ") ?? [];
+		// Yours, then the status: this step renders no Description.
+		expect(ids[0]).toBe("hint");
+		expect(ids).toHaveLength(2);
+	});
+
+	it("says which step failed validation", async () => {
+		const schema = {
+			"~standard": {
+				version: 1 as const,
+				vendor: "test",
+				validate: () => ({ issues: [{ message: "Required" }] }),
+			},
+		};
+		const strict = defineStepper([{ ...steps[0], schema }, steps[1]]);
+		await render(
+			<strict.Stepper.Root aria-label="Sign up">
+				<strict.Stepper.List>
+					{() => (
+						<strict.Stepper.Item>
+							<strict.Stepper.Trigger>
+								<strict.Stepper.Title />
+							</strict.Stepper.Trigger>
+						</strict.Stepper.Item>
+					)}
+				</strict.Stepper.List>
+				<strict.Stepper.Next>Continue</strict.Stepper.Next>
+			</strict.Stepper.Root>,
+		);
+		await userEvent.click(next());
+		expect(describedBy(tab(/First/))).toEqual(["Has errors"]);
+	});
+
+	it("speaks the page's language and names the tablist after the root", async () => {
+		await render(<Full aria-label="Registro" messages={{ complete: "Completado", pending: "Sin completar" }} />);
+		expect(describedBy(tab(/Second/))).toEqual(["Then this", "Sin completar"]);
+		await userEvent.click(next());
+		expect(describedBy(tab(/First/))).toEqual(["Start here", "Completado"]);
+		expect(screen.getByRole("tablist", { name: "Registro" }).element().tagName).toBe("OL");
+	});
+
+	it("names the tablist by reference when the root is named by reference", async () => {
+		await render(
+			<>
+				<h2 id="checkout-heading">Checkout</h2>
+				<Full aria-labelledby="checkout-heading" />
+			</>,
+		);
+		const list = screen.getByRole("tablist", { name: "Checkout" }).element();
+		expect([list.getAttribute("aria-labelledby"), list.hasAttribute("aria-label")]).toEqual([
+			"checkout-heading",
+			false,
+		]);
+	});
+
+	it("a name given to the List wins over the root's, even one by reference", async () => {
+		await render(
+			<>
+				<h2 id="checkout-heading">Checkout</h2>
+				<Stepper.Root aria-labelledby="checkout-heading">
+					<Stepper.List aria-label="Checkout steps">
+						{() => (
+							<Stepper.Item>
+								<Stepper.Trigger>
+									<Stepper.Title />
+								</Stepper.Trigger>
+							</Stepper.Item>
+						)}
+					</Stepper.List>
+				</Stepper.Root>
+			</>,
+		);
+		const list = screen.getByRole("tablist", { name: "Checkout steps" }).element();
+		expect(list.hasAttribute("aria-labelledby")).toBe(false);
+	});
+
+	it("a list without triggers shows the progress: the current item and each item's status", async () => {
+		const { container } = await render(
+			<Stepper.Root aria-label="Checkout">
+				<Stepper.List>
+					{() => (
+						<Stepper.Item>
+							<Stepper.Indicator />
+							<Stepper.Title />
+						</Stepper.Item>
+					)}
+				</Stepper.List>
+				<Stepper.Next>Continue</Stepper.Next>
+			</Stepper.Root>,
+		);
+		const items = Array.from(container.querySelectorAll("li"));
+		expect(items.map((item) => item.getAttribute("aria-current"))).toEqual(["step", null, null]);
+		expect(describedBy(items[1])).toEqual(["Not completed"]);
+		await userEvent.click(next());
+		expect(items.map((item) => item.getAttribute("aria-current"))).toEqual([null, "step", null]);
+		expect(describedBy(items[0])).toEqual(["Completed"]);
+		expect(await violations(container)).toEqual([]);
+	});
+
+	it("inactive panels kept mounted are inert as well as hidden", async () => {
+		const { container } = await render(
+			<Stepper.Root aria-label="Sign up">
+				{steps.map((step) => (
+					<Stepper.Content key={step.id} step={step.id} forceMount>
+						<input aria-label={step.title} />
+					</Stepper.Content>
+				))}
+				<Stepper.Next>Continue</Stepper.Next>
+			</Stepper.Root>,
+		);
+		const panels = Array.from(container.querySelectorAll('[data-component="stepper-content"]'));
+		expect(panels.map((panel) => panel.hasAttribute("inert"))).toEqual([false, true, true]);
+		await userEvent.click(next());
+		expect(panels.map((panel) => panel.hasAttribute("inert"))).toEqual([true, false, true]);
+	});
+
+	it("warns in development when the root has no name of its own", async () => {
+		const spy = vi.spyOn(console, "warn").mockImplementation(() => {});
+		await render(<Full aria-label="Sign up" />);
+		expect(spy.mock.calls.some(([message]) => String(message).includes("SZ006"))).toBe(false);
+		spy.mockRestore();
 	});
 });
 

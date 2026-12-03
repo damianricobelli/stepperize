@@ -1,8 +1,9 @@
 export * from "@stepperize/angular/headless";
-export type { ItemValue, Orientation } from "@stepperize/core/primitives";
+export type { ItemValue, Messages, Orientation } from "@stepperize/core/primitives";
 export {
 	STEPPER_PRIMITIVES,
 	StepperContent,
+	StepperDescription,
 	StepperIndicator,
 	StepperItem,
 	StepperList,

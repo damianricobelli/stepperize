@@ -33,9 +33,17 @@ const direction = $derived(orientation ?? ui.orientation);
 const keydown: KeyboardEventHandler<HTMLElement> = (event) => {
 	// Your handler was typed for the default `ol`; with `child` it gets your element.
 	onkeydown?.(event as Parameters<KeyboardEventHandler<HTMLOListElement>>[0]);
+	// Arrow keys, Home and End move focus only (manual activation); Enter and Space press the tab.
 	onListKeydown(event, event.currentTarget, flow, ui, direction);
 };
-const attrs = $derived({ ...listAttrs(ui, direction), ...rest, ...attach, onkeydown: keydown });
+const attrs = $derived.by(() => {
+	const own = listAttrs(ui, direction);
+	// A tablist repeats the Root's name. A name you give the List wins, whichever attribute holds it.
+	if (rest["aria-label"] != null || rest["aria-labelledby"] != null) {
+		own["aria-label"] = own["aria-labelledby"] = undefined;
+	}
+	return { ...own, ...rest, ...attach, onkeydown: keydown };
+});
 </script>
 
 {#if child}

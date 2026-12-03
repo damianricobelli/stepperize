@@ -1,7 +1,9 @@
 import { fail, type Id, type Step, warn } from "@stepperize/core";
 import {
+	checkRoot,
 	checkTrigger,
 	contentAttrs,
+	descriptionAttrs,
 	focusInside,
 	HIDDEN,
 	type ItemValue,
@@ -9,8 +11,10 @@ import {
 	itemAttrs,
 	itemBits,
 	itemValue,
+	joinIds,
 	listAttrs,
 	liveRegion,
+	type Messages,
 	navAttrs,
 	navBits,
 	navIdle,
@@ -20,6 +24,7 @@ import {
 	reportError,
 	rootAttrs,
 	statusBits,
+	statuses,
 	stepChanged,
 	triggerAttrs,
 	type Ui,
@@ -91,6 +96,14 @@ const ItemKey: InjectionKey<ComputedRef<ItemValue>> = Symbol("stepperize.item");
 const IndexKey: InjectionKey<number> = Symbol("stepperize.index");
 /** `true` inside a tablist: its items are presentational. */
 const TablistKey: InjectionKey<ComputedRef<boolean>> = Symbol("stepperize.tablist");
+/** `true` inside a `Stepper.Trigger`: a Description there is its description, not part of its name. */
+const TriggerKey: InjectionKey<boolean> = Symbol("stepperize.trigger");
+/**
+ * How many Descriptions an Item holds, and whether its trigger points at one: ids that all lead
+ * nowhere are flagged by audits.
+ */
+const DescribedKey: InjectionKey<{ count: Ref<number>; described: ComputedRef<boolean> }> =
+	Symbol("stepperize.described");
 /** How many triggers the Root has mounted. Tabs need triggers. */
 const TriggersKey: InjectionKey<Ref<number>> = Symbol("stepperize.triggers");
 /** A Content tells its Root it mounted, in case focus waits for its panel. */
@@ -104,6 +117,15 @@ function useItem<S extends readonly Step[]>(): ComputedRef<ItemValue<S>> {
 }
 
 type Props = Record<string, unknown>;
+
+/**
+ * The author's `aria-describedby` first, then ours. Merged after both: `mergeProps` keeps
+ * only the later of two plain attributes, which would drop one of them.
+ */
+const describedBy = (author: Props, ours: unknown) => ({
+	"aria-describedby": joinIds(author["aria-describedby"] as string | undefined, ours as string | undefined),
+});
+const NAMES = ["aria-label", "aria-labelledby"];
 
 /** The real nodes of a slot, fragments flattened: comments and whitespace are not. */
 function real(nodes: unknown, out: VNode[] = []): VNode[] {
@@ -183,7 +205,16 @@ function element(
 			);
 		}
 	}
-	if (child && child.type !== Text) return fill(cloneVNode(child, props, true), content?.());
+	if (child && child.type !== Text) {
+		const own: Props = child.props ?? {};
+		// Your element's own name wins, and its description comes first: `cloneVNode` puts ours
+		// over them, even where ours is unset.
+		if (own["aria-label"] != null || own["aria-labelledby"] != null) {
+			props = Object.fromEntries(Object.entries(props).filter(([key]) => !NAMES.includes(key)));
+		}
+		if (own["aria-describedby"] != null) props = { ...props, ...describedBy(own, props["aria-describedby"]) };
+		return fill(cloneVNode(child, props, true), content?.());
+	}
 	if (process.env.NODE_ENV !== "production") {
 		warn(
 			"SZ001",
@@ -240,7 +271,12 @@ function createRoot<S extends readonly Step[]>(scope: Scope<S>) {
 	return defineComponent({
 		name: "StepperRoot",
 		inheritAttrs: false,
-		props: { ...optionProps, orientation: String as PropType<Orientation> },
+		props: {
+			...optionProps,
+			orientation: String as PropType<Orientation>,
+			// Not a flow option, and not an attribute of the element.
+			messages: Object as PropType<Partial<Messages>>,
+		},
 		setup(props, { attrs, slots }) {
 			const shared = scope.useFlow(() => pickOptions<S>(props));
 			provide(scope.FlowKey, shared);
@@ -254,12 +290,19 @@ function createRoot<S extends readonly Step[]>(scope: Scope<S>) {
 			onMounted(() => {
 				mounted.value = true;
 			});
-			// On its own, so `ui` only becomes a new object when the answer changes, not on every count.
-			const tabs = computed(() => !(props.linear ?? scope.defaults.linear) && (!mounted.value || triggers.value > 0));
+			// On their own, so `ui` only becomes a new object when an answer changes, not on every count.
+			const hasTriggers = computed(() => !mounted.value || triggers.value > 0);
+			const tabs = computed(() => !(props.linear ?? scope.defaults.linear) && hasTriggers.value);
+			// The Root's name, which a tablist repeats. One computed each: any attribute changing reruns them.
+			const label = computed(() => attrs["aria-label"] as string | undefined);
+			const labelledby = computed(() => attrs["aria-labelledby"] as string | undefined);
 			const ui = computed<Ui>(() => ({
 				id,
 				orientation: props.orientation ?? "horizontal",
 				tabs: tabs.value,
+				triggers: hasTriggers.value,
+				label: label.value,
+				labelledby: labelledby.value,
 			}));
 			provide(UiKey, ui);
 			const status = computed(() => statusBits(shared.view.value));
@@ -272,6 +315,11 @@ function createRoot<S extends readonly Step[]>(scope: Scope<S>) {
 				const span = region.value;
 				if (span && !span.style.position) span.style.cssText = liveRegion(span.ownerDocument).style.cssText;
 			});
+			if (process.env.NODE_ENV !== "production") {
+				onMounted(() => {
+					if (root.value) checkRoot(root.value);
+				});
+			}
 			const index = () => shared.view.value.index;
 			// Read before Vue touches the DOM: was focus in this stepper?
 			let inside = false;
@@ -312,6 +360,8 @@ function createRoot<S extends readonly Step[]>(scope: Scope<S>) {
 					// The slot only tracks what it reads, so a Root that ignores the stepper never re-renders for it.
 					slots.default?.(shared.stepper),
 					h("span", { ref: region, "aria-live": "polite", style: HIDDEN }),
+					// What each trigger's `aria-describedby` points at: hidden, so only read through it.
+					...statuses(ui.value, props.messages).map(({ id, text }) => h("span", { id, hidden: true }, text)),
 				]);
 		},
 	});
@@ -343,6 +393,11 @@ function createList<S extends readonly Step[]>(scope: Scope<S>) {
 			useAsChildCheck("List", () => props.asChild);
 			return () => {
 				const orientation = props.orientation ?? ui.value.orientation;
+				const ours = listAttrs(ui.value, orientation);
+				// A tablist repeats the Root's name. A name you pass wins, and then neither of the Root's stays.
+				if (attrs["aria-label"] != null || attrs["aria-labelledby"] != null) {
+					ours["aria-label"] = ours["aria-labelledby"] = undefined;
+				}
 				const item = slots.item;
 				const items =
 					item &&
@@ -351,8 +406,9 @@ function createList<S extends readonly Step[]>(scope: Scope<S>) {
 					"List",
 					"ol",
 					props.asChild,
-					// Listeners run in order: the caller's `@keydown` first, so it can `preventDefault()`.
-					mergeProps(listAttrs(ui.value, orientation), attrs, {
+					// Listeners run in order: the caller's `@keydown` first, so it can `preventDefault()`. Arrow keys,
+					// Home and End only move focus (manual activation); Enter and Space press the tab, as any button.
+					mergeProps(ours, attrs, {
 						onKeydown: (event: KeyboardEvent) =>
 							onListKeydown(event, event.currentTarget as HTMLElement, flow, ui.value, orientation),
 					}),
@@ -373,6 +429,8 @@ function createItem<S extends readonly Step[]>(scope: Scope<S>) {
 		props: { step: String as PropType<Id<S>>, asChild },
 		setup(props, { attrs, slots }) {
 			const tablist = inject(TablistKey, null);
+			// Missing under a Provider alone, where an Item has no triggers to stand in for.
+			const ui = inject(UiKey, null);
 			const auto = inject(IndexKey, -1);
 			const { view } = scope.useShared();
 			const index = computed(() => (props.step === undefined ? auto : (scope.positions.get(props.step) ?? -1)));
@@ -390,11 +448,27 @@ function createItem<S extends readonly Step[]>(scope: Scope<S>) {
 			const bits = computed(() => itemBits(view.value, step.value.id as Id<S>));
 			const item = computed(() => itemValue<S>(step.value, index.value, bits.value));
 			provide(ItemKey, item);
+			// A Description registers in its setup, after its trigger rendered. Assumed until the Item mounts,
+			// so server HTML and hydration agree for the usual markup; then the count says.
+			const count = ref(0);
+			const mounted = ref(false);
+			onMounted(() => {
+				mounted.value = true;
+			});
+			provide(DescribedKey, { count, described: computed(() => !mounted.value || count.value > 0) });
 			useAsChildCheck("Item", () => props.asChild);
-			return () =>
-				element("Item", "li", props.asChild, mergeProps(itemAttrs(item.value, !!tablist?.value), attrs), () =>
-					slots.default?.(item.value),
+			return () => {
+				// Without triggers the Items are a display of the progress: they say which step is current,
+				// and each one points at its status, as a trigger would.
+				const ours = itemAttrs(item.value, !!tablist?.value, ui?.value);
+				return element(
+					"Item",
+					"li",
+					props.asChild,
+					mergeProps(ours, attrs, describedBy(attrs, ours["aria-describedby"])),
+					() => slots.default?.(item.value),
 				);
+			};
 		},
 	});
 }
@@ -410,6 +484,9 @@ function createTrigger<S extends readonly Step[]>(scope: Scope<S>) {
 			const item = useItem<S>();
 			const target = shallowRef<unknown>(null);
 			const triggers = inject(TriggersKey, null);
+			const described = inject(DescribedKey, null)?.described;
+			// A Description in here describes the trigger rather than adding to its name.
+			provide(TriggerKey, true);
 			onMounted(() => {
 				if (triggers) triggers.value++;
 				const button = node(target);
@@ -425,6 +502,14 @@ function createTrigger<S extends readonly Step[]>(scope: Scope<S>) {
 			return () => {
 				const { pending, step } = item.value;
 				if (!pending) blocked = item.value.disabled;
+				// Only a Description that is on the page.
+				const ours = triggerAttrs(
+					ui.value,
+					item.value,
+					props.disabled || blocked,
+					scope.steps.length,
+					!!described?.value,
+				);
 				return element(
 					"Trigger",
 					"button",
@@ -432,7 +517,9 @@ function createTrigger<S extends readonly Step[]>(scope: Scope<S>) {
 					mergeProps(
 						props.asChild ? {} : BUTTON,
 						attrs,
-						triggerAttrs(ui.value, item.value, props.disabled || blocked, scope.steps.length),
+						ours,
+						// Yours first, then the step's Description and its status ("Completed", "Not completed", "Has errors").
+						describedBy(attrs, ours["aria-describedby"]),
 						{
 							ref: target,
 							onClick: (event: MouseEvent) => {
@@ -459,13 +546,31 @@ function createText(field: "title" | "description") {
 		props: { asChild },
 		setup(props, { attrs, slots }) {
 			const item = inject(ItemKey, null);
+			const ui = inject(UiKey, null);
+			const inTrigger = inject(TriggerKey, false);
+			// Tell the Item there is a Description, so its trigger points at it. A Title says nothing.
+			const described = field === "description" && ui ? inject(DescribedKey, null) : null;
+			if (described) {
+				described.count.value++;
+				onUnmounted(() => {
+					described.count.value--;
+				});
+			}
 			useAsChildCheck(name, () => props.asChild);
 			return () =>
 				element(
 					name,
 					"span",
 					props.asChild,
-					mergeProps({ "data-component": `stepper-${field}` }, attrs),
+					mergeProps(
+						{
+							"data-component": `stepper-${field}`,
+							// A Description in an Item is what its trigger's `aria-describedby` points at. Inside the
+							// trigger it is hidden as well, so it is read once, as the description, and not again in the name.
+							...(field === "description" && item && ui && descriptionAttrs(ui.value, item.value.step.id, inTrigger)),
+						},
+						attrs,
+					),
 					slots.default,
 					() => (item?.value.step as Record<string, VNodeChild> | undefined)?.[field],
 				);

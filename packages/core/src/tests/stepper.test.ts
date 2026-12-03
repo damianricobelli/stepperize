@@ -149,6 +149,77 @@ describe("branching", () => {
 		expect(onFinish).toHaveBeenCalledTimes(2);
 	});
 
+	describe("when a new answer sends the flow another way", () => {
+		it.each([false, true])(
+			"drops the skipped steps from the output but keeps their data (linear: %s)",
+			async (linear) => {
+				const onFinish = vi.fn();
+				const flow = createStepper(steps, { ...options, linear, onFinish });
+				await flow.next({ type: "team" });
+				await flow.next("Acme");
+				await flow.goTo("account");
+				expect(flow.snapshot().complete).toEqual(["account", "team"]);
+
+				await flow.next({ type: "personal" });
+				expect(flow.current.id).toBe("payment");
+				expect(flow.state("team")).toBe("pending");
+				expect(flow.canGoTo("team")).toBe(!linear);
+				expect(flow.snapshot().complete).toEqual(["account"]);
+				expect(flow.output).toEqual({ account: { type: "personal" } });
+				expect(flow.data.team).toBe("Acme");
+
+				await flow.next();
+				expect(onFinish).toHaveBeenCalledWith(
+					{ account: { type: "personal" }, payment: undefined },
+					{ account: { type: "personal" }, team: "Acme" },
+				);
+			},
+		);
+
+		it("finds a skipped step filled in when the answer changes back", async () => {
+			const flow = createStepper(steps, { ...options, linear: true });
+			await flow.next({ type: "team" });
+			await flow.next("Acme");
+			await flow.goTo("account");
+			await flow.next({ type: "personal" });
+			await flow.goTo("account");
+			expect(await flow.next({ type: "team" })).toMatchObject({ accepted: true, to: "team" });
+			expect(flow.data.team).toBe("Acme");
+			expect(await flow.next()).toMatchObject({ accepted: true, to: "payment" });
+			expect(flow.snapshot().complete).toEqual(["account", "team"]);
+		});
+
+		it("judges restored steps once they have their output again, when the flow finishes", async () => {
+			const onFinish = vi.fn();
+			const restored = (type: "personal" | "team") =>
+				createStepper(steps, {
+					...options,
+					snapshot: { step: "payment", data: { account: { type }, team: "Acme" }, complete: ["account", "team"] },
+					onFinish,
+				});
+			// Without its output the branch cannot run yet, so nothing counts as skipped.
+			const kept = restored("team");
+			expect(kept.state("team")).toBe("complete");
+			await kept.next();
+			expect(onFinish.mock.lastCall?.[0]).toEqual({ account: { type: "team" }, team: "Acme", payment: undefined });
+
+			const skipped = restored("personal");
+			await skipped.next();
+			expect(onFinish.mock.lastCall?.[0]).toEqual({ account: { type: "personal" }, payment: undefined });
+			expect(skipped.snapshot().complete).toEqual(["account", "payment"]);
+		});
+
+		it("keeps a step the flow loops back through", async () => {
+			const flow = createStepper(steps, {
+				next: { team: (_data, all) => (all.team === "again" ? "account" : "payment") },
+			});
+			await flow.next({ type: "team" });
+			await flow.next("again");
+			expect(flow.current.id).toBe("account");
+			expect(flow.snapshot().complete).toEqual(["account", "team"]);
+		});
+	});
+
 	it("goes back by order when a resumed flow has no history, without inventing one", async () => {
 		const flow = createStepper(steps, { snapshot: { step: "payment" } });
 		await flow.prev();

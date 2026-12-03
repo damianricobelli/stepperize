@@ -1,5 +1,5 @@
 import type { Id, Options, Step, Stepper } from "@stepperize/core";
-import type { ItemValue, Orientation } from "@stepperize/core/primitives";
+import type { ItemValue, Messages, Orientation } from "@stepperize/core/primitives";
 import type {
 	AllowedComponentProps,
 	ButtonHTMLAttributes,
@@ -10,7 +10,7 @@ import type {
 	VNodeProps,
 } from "vue";
 
-export type { ItemValue, Orientation };
+export type { ItemValue, Messages, Orientation };
 
 type DefaultSlot<Props = never> = {
 	default?: [Props] extends [never] ? () => VNodeChild : (props: Props) => VNodeChild;
@@ -43,7 +43,14 @@ export type PrimitiveProps<Attributes = HTMLAttributes> = Attributes & {
 
 /** `Stepper.Root` creates the flow: it accepts every flow option plus `div` attributes. */
 export type RootProps<S extends readonly Step[]> = Omit<HTMLAttributes, "onChange"> &
-	Options<S> & { orientation?: Orientation };
+	Options<S> & {
+		orientation?: Orientation;
+		/**
+		 * What a step's status is called for screen readers: each trigger is described as
+		 * "Completed", "Not completed" or "Has errors". Pass them in your page's language.
+		 */
+		messages?: Partial<Messages>;
+	};
 
 export type ListProps = PrimitiveProps<OlHTMLAttributes> & { orientation?: Orientation };
 

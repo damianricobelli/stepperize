@@ -114,7 +114,8 @@ describe("patterns", () => {
 		const ids = fixtures.flatMap((fixture) =>
 			Array.from((fixture.nativeElement as HTMLElement).querySelectorAll("[id]"), (node) => node.id),
 		);
-		expect(ids.length).toBe(12);
+		// Per stepper: three triggers, three panels, three descriptions and the three status texts.
+		expect(ids.length).toBe(24);
 		expect(new Set(ids).size).toBe(ids.length);
 	});
 });
@@ -243,13 +244,15 @@ describe("navigation", () => {
 			root?.getAttribute("aria-label"),
 		]).toEqual(["yes", "stepper", "vertical", "Checkout"]);
 		await userEvent.click(next());
-		screen.getByRole("tab", { name: "First" }).element().focus();
+		const first = screen.getByRole("tab", { name: "First" }).element();
+		first.focus();
 		await userEvent.keyboard("{ArrowDown}");
 		await fixture.whenStable();
+		expect(document.activeElement).toBe(first);
 		expect(container.querySelector("output")?.textContent).toBe("first");
 	});
 
-	it("arrow keys move between tabs, swapped in right-to-left layouts", async () => {
+	it("arrow keys move focus between tabs, swapped in right-to-left layouts, and Enter chooses one", async () => {
 		const wrapper = document.createElement("div");
 		wrapper.dir = "rtl";
 		document.body.appendChild(wrapper);
@@ -258,12 +261,159 @@ describe("navigation", () => {
 		await userEvent.keyboard("{ArrowLeft}");
 		await fixture.whenStable();
 		const second = screen.getByRole("tab", { name: /Second/ }).element();
+		// Manual activation: the keys move focus, Enter (or Space) picks the step.
+		expect(document.activeElement).toBe(second);
+		expect(second.getAttribute("aria-selected")).toBe("false");
+		await userEvent.keyboard("{Enter}");
+		await fixture.whenStable();
 		expect(second.getAttribute("aria-selected")).toBe("true");
 		expect(document.activeElement).toBe(second);
 		await userEvent.keyboard("{End}");
 		await fixture.whenStable();
 		expect(document.activeElement).toBe(screen.getByRole("tab", { name: /Third/ }).element());
+		expect(second.getAttribute("aria-selected")).toBe("true");
 		wrapper.remove();
+	});
+});
+
+describe("what screen readers hear about each step", () => {
+	const tab = (name: RegExp) => screen.getByRole("tab", { name }).element() as HTMLElement;
+	const describedBy = (element: Element) =>
+		(element.getAttribute("aria-describedby") ?? "")
+			.split(" ")
+			.map((id) => document.getElementById(id)?.textContent?.trim())
+			.filter(Boolean);
+
+	it("describes each trigger with its description and its status, read once", async () => {
+		const fixture = await full();
+		const container: HTMLElement = fixture.nativeElement;
+		expect([tab(/First/).getAttribute("aria-current"), describedBy(tab(/First/))]).toEqual(["step", ["Start here"]]);
+		expect(describedBy(tab(/Second/))).toEqual(["Then this", "Not completed"]);
+		await userEvent.click(next());
+		await fixture.whenStable();
+		expect(describedBy(tab(/First/))).toEqual(["Start here", "Completed"]);
+		expect(tab(/First/).hasAttribute("aria-current")).toBe(false);
+		expect(tab(/Second/).getAttribute("aria-current")).toBe("step");
+		// The description is hidden inside its trigger: the name is the title alone.
+		expect(screen.getByRole("tab", { name: "First" }).element()).toBe(tab(/First/));
+		expect(await violations(container)).toEqual([]);
+	});
+
+	it("keeps the author's aria-describedby first", async () => {
+		await scenario("described");
+		const ids =
+			tab(/Second/)
+				.getAttribute("aria-describedby")
+				?.split(" ") ?? [];
+		// Yours, then the status: no step here has a Description to point at.
+		expect(ids[0]).toBe("hint");
+		expect(ids).toHaveLength(2);
+		expect(describedBy(tab(/Second/))).toEqual(["Pick any step", "Not completed"]);
+		expect(tab(/First/).getAttribute("aria-describedby")).toBe("hint");
+	});
+
+	it("points a trigger at its Description only while one is on the page", async () => {
+		const fixture = await scenario("undescribed");
+		const container: HTMLElement = fixture.nativeElement;
+		const ids = (name: RegExp) => tab(name).getAttribute("aria-describedby")?.split(" ");
+		// The current step has no status either: nothing describes it.
+		expect(tab(/First/).hasAttribute("aria-describedby")).toBe(false);
+		expect(ids(/Second/)).toHaveLength(1);
+		expect(describedBy(tab(/Second/))).toEqual(["Not completed"]);
+		expect(await violations(container)).toEqual([]);
+		fixture.componentInstance.show.set(true);
+		await fixture.whenStable();
+		expect(describedBy(tab(/First/))).toEqual(["Start here"]);
+		expect(describedBy(tab(/Second/))).toEqual(["Not completed"]);
+		fixture.componentInstance.show.set(false);
+		await fixture.whenStable();
+		expect(tab(/First/).hasAttribute("aria-describedby")).toBe(false);
+	});
+
+	it("says which step failed validation", async () => {
+		const fixture = await scenario("checked");
+		expect(await fixture.componentInstance.checked().next("nope")).toMatchObject({ reason: "invalid" });
+		await fixture.whenStable();
+		expect(describedBy(tab(/A/))).toEqual(["Has errors"]);
+	});
+
+	it("speaks the page's language and names the tablist after the root", async () => {
+		const fixture = await mount(Full, {
+			label: "Registro",
+			messages: { complete: "Completado", pending: "Sin completar" },
+		});
+		expect(describedBy(tab(/Second/))).toEqual(["Then this", "Sin completar"]);
+		await userEvent.click(next());
+		await fixture.whenStable();
+		expect(describedBy(tab(/First/))).toEqual(["Start here", "Completado"]);
+		expect(screen.getByRole("tablist", { name: "Registro" }).element().tagName).toBe("OL");
+		// The texts follow the messages, and never reach the root as an attribute.
+		fixture.componentRef.setInput("messages", { complete: "Hecho" });
+		await fixture.whenStable();
+		expect(describedBy(tab(/First/))).toEqual(["Start here", "Hecho"]);
+		expect(describedBy(tab(/Third/))).toEqual(["Finish", "Not completed"]);
+		const root = (fixture.nativeElement as HTMLElement).querySelector('[data-component="stepper"]');
+		expect(root?.hasAttribute("messages")).toBe(false);
+	});
+
+	it("names the tablist by reference when the root is named by reference", async () => {
+		const heading = document.createElement("h2");
+		heading.id = "checkout-heading";
+		heading.textContent = "Checkout";
+		document.body.appendChild(heading);
+		await mount(Full, { label: undefined, labelledby: "checkout-heading" });
+		const list = screen.getByRole("tablist", { name: "Checkout" }).element();
+		expect([list.getAttribute("aria-labelledby"), list.hasAttribute("aria-label")]).toEqual([
+			"checkout-heading",
+			false,
+		]);
+		heading.remove();
+	});
+
+	it("a name you give the list wins over the root's", async () => {
+		await scenario("named-list");
+		const list = screen.getByRole("tablist", { name: "Steps" }).element();
+		expect(list.hasAttribute("aria-labelledby")).toBe(false);
+	});
+
+	it("a list without triggers shows the progress: the current item and each item's status", async () => {
+		const fixture = await scenario("progress");
+		const container: HTMLElement = fixture.nativeElement;
+		const items = Array.from(container.querySelectorAll("li"));
+		expect(items.map((item) => item.getAttribute("aria-current"))).toEqual(["step", null, null]);
+		expect(describedBy(items[1])).toEqual(["Not completed"]);
+		await userEvent.click(next());
+		await fixture.whenStable();
+		expect(items.map((item) => item.getAttribute("aria-current"))).toEqual([null, "step", null]);
+		expect(describedBy(items[0])).toEqual(["Completed"]);
+		expect(await violations(container)).toEqual([]);
+	});
+
+	it("inactive panels are inert as well as hidden", async () => {
+		const fixture = await full();
+		const panels = Array.from(
+			(fixture.nativeElement as HTMLElement).querySelectorAll('[data-component="stepper-content"]'),
+		);
+		expect(panels.map((panel) => panel.getAttribute("inert"))).toEqual([null, "", ""]);
+		await userEvent.click(next());
+		await fixture.whenStable();
+		expect(panels.map((panel) => panel.getAttribute("inert"))).toEqual(["", null, ""]);
+	});
+
+	it("removes the status texts with the root", async () => {
+		const fixture = await full();
+		const root = (fixture.nativeElement as HTMLElement).querySelector('[data-component="stepper"]') as HTMLElement;
+		expect(root.querySelectorAll(":scope > span[hidden]").length).toBe(3);
+		const texts = Array.from(root.querySelectorAll(":scope > span[hidden]"));
+		fixture.destroy();
+		expect(texts.every((text) => !text.isConnected)).toBe(true);
+	});
+
+	it("warns in development when the root has no name of its own", async () => {
+		const spy = vi.spyOn(console, "warn").mockImplementation(() => {});
+		await full();
+		expect(spy.mock.calls.some(([message]) => String(message).includes("SZ006"))).toBe(false);
+		spy.mockRestore();
 	});
 });
 

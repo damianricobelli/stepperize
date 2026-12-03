@@ -14,6 +14,7 @@ const unbind = bindStepper(root, flow, options?);
 | `root` | The element with `data-component="stepper"`. |
 | `flow` | A flow from [`createStepper`](/docs/v9/core/create-stepper), or `definition.create()` from a binding. |
 | `options.orientation` | `"horizontal"` or `"vertical"`. Defaults to the root's `data-orientation` attribute, then `"horizontal"`. |
+| `options.messages` | `{ complete?, pending?, invalid? }`: what screen readers hear as each step's status. Defaults to "Completed", "Not completed" and "Has errors". |
 
 Whether the flow is `linear` comes from the flow itself
 ([`isLinear`](/docs/v9/core/create-stepper)): a linear flow is an ordered list
@@ -42,13 +43,13 @@ names the framework primitives render, so one stylesheet fits both.
 
 | `data-component` | Element | Needs `data-step` | What it becomes |
 | --- | --- | --- | --- |
-| `stepper` | Any, usually `div` | | The root: `role="group"`, `aria-busy`, `data-pending`, `data-finished`. |
-| `stepper-list` | `ol` | | The list of steps. A `tablist` when the flow is not linear and has triggers. Handles arrow keys. |
-| `stepper-item` | `li` | Yes | One step: `data-state`, `data-invalid`, `data-disabled`. |
-| `stepper-trigger` | `button` | On it or on its item | Goes to its step. A `tab`, or a button with `aria-current="step"`. A link with an `href` works too; see [Link triggers](#link-triggers). Any other element gets a development warning ([SZ005](/docs/v9/core/errors#sz005)): Enter and Space would not press it and it could not be disabled. |
+| `stepper` | Any, usually `div` | | The root: `role="group"`, `aria-busy`, `data-pending`, `data-finished`. The binding adds the hidden status texts triggers point at. |
+| `stepper-list` | `ol` | | The list of steps. A `tablist` when the flow is not linear and has triggers, named like the root. Arrow keys move focus between its tabs. |
+| `stepper-item` | `li` | Yes | One step: `data-state`, `data-invalid`, `data-disabled`. In a stepper without triggers, `aria-current="step"` and an `aria-describedby` to its status. |
+| `stepper-trigger` | `button` | On it or on its item | Goes to its step. A `tab` or a button, with `aria-current="step"` when current and an `aria-describedby` to its description and status. A link with an `href` works too; see [Link triggers](#link-triggers). Any other element gets a development warning ([SZ005](/docs/v9/core/errors#sz005)): Enter and Space would not press it and it could not be disabled. |
 | `stepper-indicator` | `span` | On it or on its item | A decorative mark: `aria-hidden`, `data-state`. |
-| `stepper-title`, `stepper-description` | `span` | No | Left as written. When empty, filled with the `title` or `description` of its step: the one of its own `data-step`, or of its item. Without either, or with an unknown id, it is left as written. |
-| `stepper-content` | `div` | Yes | The panel of a step: `hidden` unless its step is current. A `tabpanel`, or a `group` named by the step's `title`. |
+| `stepper-title`, `stepper-description` | `span` | No | Left as written. When empty, filled with the `title` or `description` of its step: the one of its own `data-step`, or of its item. Without either, or with an unknown id, it is left as written. A description in an item gets an id (yours is kept) for its trigger's `aria-describedby`, and `aria-hidden` inside the trigger. |
+| `stepper-content` | `div` | Yes | The panel of a step: `hidden` and `inert` unless its step is current. A `tabpanel`, or a `group` named by the step's `title`. |
 | `stepper-prev`, `stepper-next` | `button` | | Call `prev()` and `next()`. |
 
 `data-step` is a step id. When `bindStepper` is called, an id that is not in
@@ -91,7 +92,9 @@ state it keeps in sync (below):
 - **Names, roles and tab stops.** On the root, lists, items, panels and
   indicators, your `role`, `aria-label`, `aria-labelledby` and `tabindex` are
   kept. The root is named "Stepper" unless it has `aria-label` or
-  `aria-labelledby`; a panel you named gets no name from the binding.
+  `aria-labelledby` (development builds warn, [SZ006](/docs/v9/core/errors#sz006));
+  a tablist repeats the root's name unless you named it; a panel you named
+  gets no name from the binding.
 - **Ids.** A trigger or panel keeps the `id` you wrote, and `aria-controls` and
   `aria-labelledby` point at it. Ids the binding makes up are built from the
   root's `id` (`signup-trigger-account`), so they are the same on every page
@@ -101,8 +104,10 @@ state it keeps in sync (below):
   disables Next itself, reads it on every change, and follows you when you
   toggle it (`next.disabled = !terms.checked`). `aria-disabled="true"` written
   on Prev or Next keeps the button focusable but does nothing when pressed.
-- **Everything else.** Your classes, `aria-describedby`, `data-*` attributes
-  and any attribute the binding does not set are never touched.
+- **Descriptions.** Your `aria-describedby` on a trigger or item is kept, and
+  the step's description and status are added after it.
+- **Everything else.** Your classes, `data-*` attributes and any attribute the
+  binding does not set are never touched.
 - **Your own handlers.** A listener you add to a button runs first. Call
   `event.preventDefault()` in it to handle the move yourself, for example to
   pass form values to `flow.next(values)`.
@@ -123,7 +128,8 @@ it again.
 
 The binding owns the state it keeps in sync: `hidden` on panels, `disabled` on
 triggers and Prev, `data-state` and the other `data-*` state, and the ARIA of
-triggers (`role`, `tabindex`, `aria-selected`, `aria-current`, `aria-controls`).
+triggers (`role`, `tabindex`, `aria-selected`, `aria-current`, `aria-controls`,
+the ids it adds to `aria-describedby`).
 Write them on the server to avoid a flash, as below; the binding takes them over
 from there. To keep a step out of reach, use the flow's
 [`guard`](/docs/v9/core/create-stepper) or `linear`, not `disabled` on its

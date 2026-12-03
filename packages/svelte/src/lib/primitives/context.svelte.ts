@@ -8,6 +8,8 @@ const UI = Symbol("stepperize.ui");
 const ITEM = Symbol("stepperize.item");
 const INDEX = Symbol("stepperize.index");
 const TABLIST = Symbol("stepperize.tablist");
+const TRIGGER = Symbol("stepperize.trigger");
+const DESCRIBED = Symbol("stepperize.described");
 
 /** Set by `Stepper.Root`, read by every primitive below it. */
 export type RootContext = {
@@ -18,9 +20,8 @@ export type RootContext = {
 };
 
 export const setRoot = (context: RootContext) => setContext(UI, context);
-export const useRoot = () =>
-	(getContext(UI) as RootContext | undefined) ??
-	fail("SZ100", "Missing Stepper.Root. Render the primitives inside it.");
+export const findRoot = () => getContext(UI) as RootContext | undefined;
+export const useRoot = () => findRoot() ?? fail("SZ100", "Missing Stepper.Root. Render the primitives inside it.");
 
 /** Live: its fields follow the enclosing Item. */
 export const setItem = (item: ItemValue) => setContext(ITEM, item);
@@ -42,11 +43,29 @@ export function isolate() {
 	setContext(ITEM, undefined);
 	setContext(INDEX, undefined);
 	setContext(TABLIST, undefined);
+	setContext(TRIGGER, undefined);
+	setContext(DESCRIBED, undefined);
 }
 
 /** `tabs` is true inside a tablist: its items are presentational. */
 export const setTablist = (list: { readonly tabs: boolean }) => setContext(TABLIST, list);
 export const inTablist = () => !!(getContext(TABLIST) as { tabs: boolean } | undefined)?.tabs;
+
+/** Set by `Stepper.Trigger`: a Description inside it is its description, not part of its name. */
+export const setTrigger = () => setContext(TRIGGER, true);
+export const inTrigger = () => !!getContext(TRIGGER);
+
+/**
+ * Set by `Stepper.Item`: whether it holds a Description, so its trigger only points
+ * at one that is on the page. Each Description tells its Item while it is mounted.
+ */
+export type Described = {
+	/** Live. */
+	readonly described: boolean;
+	register: () => () => void;
+};
+export const setDescribed = (described: Described) => setContext(DESCRIBED, described);
+export const findDescribed = () => getContext(DESCRIBED) as Described | undefined;
 
 /**
  * The element a primitive ended up on, whoever rendered it, handed to `ref`.

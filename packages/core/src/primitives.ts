@@ -22,7 +22,36 @@ export type Ui = {
 	 * is not a set of tabs, and neither is a flow without triggers.
 	 */
 	tabs: boolean;
+	/**
+	 * Whether the Root has triggers. Without them its Items are only a display of
+	 * the progress, and carry the current step and each step's status themselves.
+	 */
+	triggers: boolean;
+	/**
+	 * The Root's name, which a tablist repeats: a tablist needs a name of its own.
+	 * `labelledby` is the Root's `aria-labelledby`; `label` its `aria-label`.
+	 */
+	label?: string;
+	labelledby?: string;
 };
+
+/**
+ * What the primitives say about a step that is not on screen, read by screen
+ * readers after the step's name. Pass your own, in your language, to the Root.
+ */
+export type Messages = {
+	/** A step `next()` validated. */
+	complete: string;
+	/** A step that is neither current nor complete. */
+	pending: string;
+	/** A step whose last validation failed. */
+	invalid: string;
+};
+
+export const MESSAGES: Messages = { complete: "Completed", pending: "Not completed", invalid: "Has errors" };
+
+/** The name a Root has when the page gives it none. */
+export const DEFAULT_LABEL = "Stepper";
 
 /** What a binding exposes for the enclosing Item. */
 export type ItemValue<S extends readonly Step[] = readonly Step[]> = {
@@ -69,6 +98,29 @@ const token = (step: string) =>
 
 export const triggerId = (ui: Ui, step: string) => `${ui.id}trigger-${token(step)}`;
 export const panelId = (ui: Ui, step: string) => `${ui.id}panel-${token(step)}`;
+export const descriptionId = (ui: Ui, step: string) => `${ui.id}description-${token(step)}`;
+export const statusId = (ui: Ui, status: keyof Messages) => `${ui.id}status-${status}`;
+
+/** Id lists joined, empty ones left out: an author's `aria-describedby` and the primitive's. */
+export const joinIds = (...ids: (string | null | undefined | false)[]) => ids.filter(Boolean).join(" ") || undefined;
+
+/**
+ * The hidden texts a Root renders once, which every trigger points at with
+ * `aria-describedby`: a `<span hidden>` per entry. Hidden elements still count
+ * when an attribute references them, and they never show or get read in passing.
+ */
+export const statuses = (ui: Ui, messages?: Partial<Messages>) =>
+	(Object.keys(MESSAGES) as (keyof Messages)[]).map((status) => ({
+		id: statusId(ui, status),
+		text: messages?.[status] ?? MESSAGES[status],
+	}));
+
+/** The status a step announces: none for the current step, which `aria-current` already names. */
+export const statusIds = (ui: Ui, item: ItemValue) =>
+	joinIds(
+		item.state !== "current" && statusId(ui, item.state === "complete" ? "complete" : "pending"),
+		item.invalid && statusId(ui, "invalid"),
+	);
 
 /** Inline style for text meant for screen readers only. */
 export const HIDDEN = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap";
@@ -134,21 +186,30 @@ export function rootAttrs(orientation: Orientation, status: number): Attrs {
 		"data-pending": flag(pending),
 		"data-finished": flag(!!(status & 2)),
 		role: "group",
-		"aria-label": "Stepper",
+		"aria-label": DEFAULT_LABEL,
 		"aria-busy": aria(pending),
 	};
 }
 
+/** A tablist repeats the Root's name: tabs announce the name of their list, and the APG asks for one. */
 export function listAttrs(ui: Ui, orientation: Orientation): Attrs {
 	return {
 		"data-component": "stepper-list",
 		"data-orientation": orientation,
 		role: ui.tabs ? "tablist" : undefined,
 		"aria-orientation": ui.tabs ? orientation : undefined,
+		"aria-label": ui.tabs && !ui.labelledby ? (ui.label ?? DEFAULT_LABEL) : undefined,
+		"aria-labelledby": ui.tabs ? ui.labelledby : undefined,
 	};
 }
 
-export function itemAttrs(item: ItemValue, inTablist: boolean): Attrs {
+/**
+ * Without triggers, the Items are the only record of the progress: the current
+ * one says so, and each one points at its status, as a trigger would.
+ */
+export function itemAttrs(item: ItemValue, inTablist: boolean, ui?: Ui): Attrs {
+	// Without triggers, the Items are a display of the progress.
+	const display = ui && !ui.triggers ? ui : undefined;
 	return {
 		"data-component": "stepper-item",
 		"data-step": item.step.id,
@@ -157,6 +218,8 @@ export function itemAttrs(item: ItemValue, inTablist: boolean): Attrs {
 		"data-disabled": flag(item.disabled),
 		// A tablist owns its tabs directly: the <li> must not expose a listitem in between.
 		role: inTablist ? "presentation" : undefined,
+		"aria-current": display && item.state === "current" ? "step" : undefined,
+		"aria-describedby": display && statusIds(display, item),
 	};
 }
 
@@ -165,8 +228,21 @@ export function itemAttrs(item: ItemValue, inTablist: boolean): Attrs {
  * step that was unreachable before the running move started. While a move runs
  * every step is unreachable; disabling natively then would drop focus from the
  * clicked trigger, so pending only sets `aria-disabled`.
+ *
+ * `aria-describedby` points at the step's Description, when `described`, and at
+ * its status (`statuses`). A binding joins it with the author's own (`joinIds`).
  */
-export function triggerAttrs(ui: Ui, item: ItemValue, disabled: boolean, total: number): Attrs {
+export function triggerAttrs(
+	ui: Ui,
+	item: ItemValue,
+	disabled: boolean,
+	total: number,
+	/**
+	 * Whether the step's Description is on the page. Without one, the trigger does not point at it: an
+	 * `aria-describedby` whose ids all lead nowhere is ignored, and audits flag it for review.
+	 */
+	described = true,
+): Attrs {
 	const id = item.step.id;
 	const current = item.state === "current";
 	const off = disabled || item.pending;
@@ -179,6 +255,9 @@ export function triggerAttrs(ui: Ui, item: ItemValue, disabled: boolean, total: 
 		"data-disabled": flag(off),
 		disabled: disabled || undefined,
 		"aria-disabled": aria(off),
+		// In tabs too: `aria-selected` says which panel shows, `aria-current` that it is the step the user is on.
+		"aria-current": current ? "step" : undefined,
+		"aria-describedby": joinIds(described && descriptionId(ui, id), statusIds(ui, item)),
 		...(ui.tabs
 			? {
 					role: "tab",
@@ -189,7 +268,19 @@ export function triggerAttrs(ui: Ui, item: ItemValue, disabled: boolean, total: 
 					"aria-posinset": item.index + 1,
 					"aria-setsize": total,
 				}
-			: { "aria-current": current ? "step" : undefined }),
+			: {}),
+	};
+}
+
+/**
+ * A Description inside an Item has an id its trigger's `aria-describedby` points
+ * at. Inside the trigger it is also hidden, so it is read once, as the trigger's
+ * description, and not a second time as part of its name.
+ */
+export function descriptionAttrs(ui: Ui, step: string, inTrigger: boolean): Attrs {
+	return {
+		id: descriptionId(ui, step),
+		"aria-hidden": inTrigger ? "true" : undefined,
 	};
 }
 
@@ -213,8 +304,10 @@ export function contentAttrs(ui: Ui, step: Step, active: boolean): Attrs {
 		role: ui.tabs ? "tabpanel" : "group",
 		"aria-label": named ? (title as string) : undefined,
 		"aria-labelledby": named ? undefined : triggerId(ui, step.id),
-		// Inactive panels stay mounted (form state survives) but hidden.
+		// Inactive panels stay mounted (form state survives) but hidden, and inert in case a style shows them
+		// (a leave transition, `display` set by a class): nobody can focus or press what is not the current step.
 		hidden: !active || undefined,
+		inert: !active || undefined,
 		// Tab panels are a tab stop; groups only receive focus programmatically.
 		tabindex: active && ui.tabs ? 0 : -1,
 	};
@@ -245,11 +338,19 @@ const KEYS: Record<string, [horizontal: number, vertical: number]> = {
 	ArrowUp: [0, -1],
 };
 
-/** Arrow keys, Home and End between the tabs of a List. Call it after the caller's own handler. */
+/**
+ * Arrow keys, Home and End move focus between the tabs of a List; Enter and
+ * Space press the focused tab, as for any button. Call it after the caller's own handler.
+ *
+ * Manual activation, as the APG recommends when showing a panel takes time:
+ * moving to a step runs its guard and validation, so the keys only move focus.
+ * The user reads every step's name and status, and chooses one on purpose.
+ */
 export function onListKeydown<S extends readonly Step[]>(
 	event: KeyboardEvent,
 	list: HTMLElement,
-	flow: Flow<S>,
+	/** Kept for callers: the keys no longer move the flow. */
+	_flow: Flow<S>,
 	/** Kept for callers; which tabs belong to the list is decided by the DOM. */
 	_ui: Ui,
 	orientation: Orientation,
@@ -266,8 +367,7 @@ export function onListKeydown<S extends readonly Step[]>(
 	let delta = KEYS[event.key]?.[horizontal ? 0 : 1];
 	if (!delta && event.key !== "Home" && event.key !== "End") return;
 	// Only this list's tabs, in DOM order: the tabs of a nested stepper belong to its own list.
-	// A tab the application disabled is skipped: the flow knows nothing about it, and moving
-	// onto it would leave the list without a tab stop.
+	// A disabled tab is skipped: it cannot take focus.
 	const tabs = Array.from(list.querySelectorAll<HTMLElement>('[role="tab"]')).filter(
 		(tab) =>
 			tab.closest('[data-component="stepper-list"]') === list &&
@@ -281,14 +381,7 @@ export function onListKeydown<S extends readonly Step[]>(
 	const tab =
 		tabs[event.key === "Home" ? 0 : event.key === "End" ? last : Math.min(last, Math.max(0, from + (delta ?? 0)))];
 	event.preventDefault();
-	const id = tab.dataset.step as Id<S>;
-	if (tab === target || !flow.canGoTo(id)) return;
-	flow
-		.goTo(id)
-		.then((result) => {
-			if (result.accepted) tab.focus();
-		})
-		.catch(reportError);
+	if (tab !== target) tab.focus();
 }
 
 /**
@@ -388,6 +481,19 @@ export function stepChanged(
 /** A trigger the keyboard can press: a button, or a link that goes somewhere. */
 export const isPressable = (node: Element) =>
 	node.tagName === "BUTTON" || (node.tagName === "A" && node.hasAttribute("href"));
+
+/**
+ * Development only: a Root needs a name that says what the flow is. "Stepper" says
+ * nothing, and is English whatever the page's language.
+ */
+export function checkRoot(node: Element) {
+	if (!development()) return;
+	if (node.hasAttribute("aria-labelledby") || node.getAttribute("aria-label") !== DEFAULT_LABEL) return;
+	warn(
+		"SZ006",
+		'Stepper.Root has no name of its own, so screen readers call it "Stepper". Pass aria-label (for example "Sign up") or aria-labelledby.',
+	);
+}
 
 /** Development only: a trigger needs a name, a List around it, and to be a button. */
 export function checkTrigger(node: Element, step: string) {

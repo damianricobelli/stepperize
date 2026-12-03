@@ -245,7 +245,7 @@ on the flow:
 | Flow | The current step is |
 | --- | --- |
 | `linear` | A `button` with `aria-current="step"` |
-| Free navigation | A `tab` with `aria-selected="true"` (or `getByRole("tab", { selected: true })`) |
+| Free navigation | A `tab` with `aria-selected="true"` and `aria-current="step"` (or `getByRole("tab", { selected: true })`) |
 | No triggers | The only visible `group` panel, named by the step's `title` |
 
 `data-state`, `data-invalid`, `data-disabled` and `data-pending` are part of

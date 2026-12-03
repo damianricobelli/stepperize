@@ -1,7 +1,7 @@
 <script lang="ts">
 import Badge from "./Badge.svelte";
 import Full from "./Full.svelte";
-import { checked, flow, other, outer, Stepper } from "./flow";
+import { checked, flow, other, outer, Stepper, steps } from "./flow";
 import Grab from "./Grab.svelte";
 import Owner from "./Owner.svelte";
 import Show from "./Show.svelte";
@@ -172,8 +172,81 @@ let {
 		<Grab definition={flow} {ready} />
 	</other.Provider>
 {:else if name === "pair"}
-	<Full snapshot={{ step: "second", complete: ["first"] }} />
-	<Full />
+	<Full aria-label="Sign up" snapshot={{ step: "second", complete: ["first"] }} />
+	<Full aria-label="Checkout" />
+{:else if name === "hint"}
+	<Stepper.Root aria-label="Sign up">
+		<Stepper.List>
+			{#snippet item()}
+				<Stepper.Item>
+					<Stepper.Trigger aria-describedby="hint"><Stepper.Title /></Stepper.Trigger>
+				</Stepper.Item>
+			{/snippet}
+		</Stepper.List>
+	</Stepper.Root>
+	<p id="hint">Saved as you go</p>
+{:else if name === "invalid"}
+	<checked.Stepper.Root aria-label="Sign up">
+		<checked.Stepper.List>
+			{#snippet item()}
+				<checked.Stepper.Item>
+					<checked.Stepper.Trigger><checked.Stepper.Title /></checked.Stepper.Trigger>
+				</checked.Stepper.Item>
+			{/snippet}
+		</checked.Stepper.List>
+		<checked.Stepper.Next>Continue</checked.Stepper.Next>
+	</checked.Stepper.Root>
+{:else if name === "bare"}
+	<Stepper.Root aria-label="Sign up">
+		<Stepper.List>
+			{#snippet item()}
+				<Stepper.Item>
+					<Stepper.Trigger>
+						<Stepper.Title />
+						{#if show}<Stepper.Description />{/if}
+					</Stepper.Trigger>
+				</Stepper.Item>
+			{/snippet}
+		</Stepper.List>
+		{#each steps as step (step.id)}
+			<Stepper.Content step={step.id}>{step.title} form</Stepper.Content>
+		{/each}
+		<Stepper.Next>Continue</Stepper.Next>
+	</Stepper.Root>
+{:else if name === "labelledby"}
+	<h2 id="checkout-heading">Checkout</h2>
+	<Full aria-labelledby="checkout-heading" />
+{:else if name === "named-list"}
+	<Stepper.Root aria-label="Sign up">
+		<Stepper.List aria-label="Steps">
+			{#snippet item()}
+				<Stepper.Item>
+					<Stepper.Trigger><Stepper.Title /></Stepper.Trigger>
+				</Stepper.Item>
+			{/snippet}
+		</Stepper.List>
+	</Stepper.Root>
+{:else if name === "display"}
+	<Stepper.Root aria-label="Checkout">
+		<Stepper.List>
+			{#snippet item()}
+				<Stepper.Item aria-describedby="hint">
+					<Stepper.Indicator />
+					<Stepper.Title />
+					<Stepper.Description />
+				</Stepper.Item>
+			{/snippet}
+		</Stepper.List>
+		<Stepper.Next>Continue</Stepper.Next>
+	</Stepper.Root>
+	<p id="hint">Saved as you go</p>
+{:else if name === "inert"}
+	<Stepper.Root aria-label="Sign up">
+		{#each steps as step (step.id)}
+			<Stepper.Content step={step.id} forceMount><input aria-label={step.title} /></Stepper.Content>
+		{/each}
+		<Stepper.Next>Continue</Stepper.Next>
+	</Stepper.Root>
 {:else if name === "server"}
 	<Owner options={options.local} />
 	<Stepper.Root {...options.root}>

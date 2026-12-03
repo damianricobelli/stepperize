@@ -14,6 +14,7 @@ export function ApprovalFlowBlock() {
 
 	return (
 		<Stepper.Root
+			aria-label="Approval"
 			linear
 			className="w-full max-w-md rounded-xl border bg-background p-6 shadow-sm"
 		>

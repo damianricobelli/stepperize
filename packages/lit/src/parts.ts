@@ -1,16 +1,21 @@
 import { development, fail, type Id, type Options, type Step, type StepOf, type Stepper, warn } from "@stepperize/core";
 import {
 	type Attrs,
+	checkRoot,
 	checkTrigger,
 	contentAttrs,
+	descriptionAttrs,
+	descriptionId,
 	focusInside,
 	type ItemValue,
 	indicatorAttrs,
 	itemAttrs,
 	itemBits,
 	itemValue,
+	joinIds,
 	listAttrs,
 	liveRegion,
+	type Messages,
 	navAttrs,
 	navBits,
 	navIdle,
@@ -19,6 +24,8 @@ import {
 	reportError,
 	rootAttrs,
 	statusBits,
+	statuses,
+	statusIds,
 	stepChanged,
 	triggerAttrs,
 	type Ui,
@@ -28,8 +35,14 @@ import { AsyncDirective } from "lit/async-directive.js";
 import { type DirectiveResult, directive, type ElementPart, type PartInfo, PartType } from "lit/directive.js";
 import { type ControllerSource, StepperController } from "./controller";
 
-type Kind = "root" | "list" | "item" | "trigger" | "indicator" | "content" | "prev" | "next";
-type Part = { kind: Kind; step?: string; orientation?: Orientation; disabled?: boolean };
+type Kind = "root" | "list" | "item" | "trigger" | "indicator" | "description" | "content" | "prev" | "next";
+type Part = {
+	kind: Kind;
+	step?: string;
+	orientation?: Orientation;
+	disabled?: boolean;
+	messages?: Partial<Messages>;
+};
 type AnyPrimitives = StepperPrimitives<readonly Step[]>;
 
 /** What an element directive of this package returns: put it in an opening tag. */
@@ -48,6 +61,8 @@ export type StepItem<S extends readonly Step[], I extends Id<S> = Id<S>> = Omit<
  */
 const STRUCTURE = new Set(["role", "aria-label", "aria-labelledby", "tabindex", "type"]);
 const CONTROL = new Set(["type"]);
+/** A description is structure too; an id you give it is kept, and its trigger points at that id. */
+const DESCRIPTION = new Set([...STRUCTURE, "id", "aria-hidden"]);
 
 /**
  * The attributes of one element, split between the stepper and you. The
@@ -146,9 +161,14 @@ export class StepperPrimitives<S extends readonly Step[]> extends StepperControl
 	}
 
 	#positions: Map<string, number>;
-	#ui: Ui = { id: `sz${++controllers}-`, orientation: "horizontal", tabs: false };
+	#ui: Ui = { id: `sz${++controllers}-`, orientation: "horizontal", tabs: false, triggers: false };
 	#root?: HTMLElement;
 	#region?: HTMLSpanElement;
+	/** What each trigger's `aria-describedby` points at: hidden, so only read through it. */
+	#texts: HTMLSpanElement[] = [];
+	#messages?: Partial<Messages>;
+	/** The description each step's trigger points at: the first one inside an item. */
+	#descriptions = new Map<string, Element>();
 	#parts = new Map<Element, Part>();
 	#attributes = new WeakMap<Element, Attributes>();
 	/** Steps that were unreachable before the running move started: see `triggerAttrs`. */
@@ -170,11 +190,19 @@ export class StepperPrimitives<S extends readonly Step[]> extends StepperControl
 		this.#positions = new Map(steps.map((step, index) => [step.id as string, index]));
 	}
 
-	/** The element that holds the stepper: a group, busy while a move runs. One per controller. */
-	root(options: { orientation?: Orientation } = {}): PartResult {
-		return part(this, { kind: "root", orientation: options.orientation });
+	/**
+	 * The element that holds the stepper: a group, busy while a move runs. One per controller.
+	 * Name it with your own `aria-label` or `aria-labelledby`: a tablist repeats that name.
+	 * `messages` is what a step's status is called for screen readers ("Completed", "Not
+	 * completed", "Has errors"): pass them in your page's language.
+	 */
+	root(options: { orientation?: Orientation; messages?: Partial<Messages> } = {}): PartResult {
+		return part(this, { kind: "root", orientation: options.orientation, messages: options.messages });
 	}
-	/** The list of steps: a tablist when the flow is not linear and has triggers. Handles arrow keys. */
+	/**
+	 * The list of steps: a tablist when the flow is not linear and has triggers, named after the root
+	 * unless you name it. Arrow keys, Home and End move focus between its tabs; Enter and Space pick one.
+	 */
 	list(options: { orientation?: Orientation } = {}): PartResult {
 		return part(this, { kind: "list", orientation: options.orientation });
 	}
@@ -189,6 +217,13 @@ export class StepperPrimitives<S extends readonly Step[]> extends StepperControl
 	/** A decorative mark for a step: hidden from assistive technology, styled through `data-state`. */
 	indicator(step: Id<S>): PartResult {
 		return part(this, { kind: "indicator", step });
+	}
+	/**
+	 * The description of a step. Inside its item, it is what the step's trigger is described by;
+	 * inside the trigger too, it is read once, as that description, and not again as part of its name.
+	 */
+	description(step: Id<S>): PartResult {
+		return part(this, { kind: "description", step });
 	}
 	/** The panel of a step: `hidden` unless its step is current. */
 	content(step: Id<S>): PartResult {
@@ -229,9 +264,18 @@ export class StepperPrimitives<S extends readonly Step[]> extends StepperControl
 				this.#root.addEventListener("click", this.#onClick);
 				this.#root.addEventListener("keydown", this.#onKeydown);
 				this.#region = liveRegion(element.ownerDocument);
-				element.append(this.#region);
+				// In the root, so they are in the same tree (shadow root) as the triggers that point at them.
+				this.#texts = statuses(this.#ui, next.messages).map(({ id, text }) => {
+					const span = element.ownerDocument.createElement("span");
+					span.id = id;
+					span.hidden = true;
+					span.textContent = text;
+					return span;
+				});
+				element.append(this.#region, ...this.#texts);
 			}
 			this.#ui.orientation = next.orientation ?? "horizontal";
+			this.#messages = next.messages;
 		}
 		// A part that arrives outside an update of the host (a child component, `until`, anything
 		// that renders later) is painted once the template it is in is complete. Without asking the
@@ -253,14 +297,21 @@ export class StepperPrimitives<S extends readonly Step[]> extends StepperControl
 		element.removeEventListener("click", this.#onClick as EventListener);
 		element.removeEventListener("keydown", this.#onKeydown as EventListener);
 		this.#region?.remove();
+		for (const text of this.#texts) text.remove();
+		this.#texts = [];
 		this.#root = this.#region = undefined;
+	}
+
+	#attrs(element: Element) {
+		const attributes = this.#attributes.get(element) ?? new Attributes(element);
+		this.#attributes.set(element, attributes);
+		return attributes;
 	}
 
 	#paint(element: Element, { kind, step: id, orientation, disabled }: Part) {
 		const view = this.flow.get();
 		const ui = this.#ui;
-		const attributes = this.#attributes.get(element) ?? new Attributes(element);
-		this.#attributes.set(element, attributes);
+		const attributes = this.#attrs(element);
 		// Your own `disabled` adds to the directive's option and to what the flow decides.
 		const off = () => !!disabled || attributes.theirs("disabled") !== undefined;
 		let attrs: Attrs;
@@ -271,15 +322,36 @@ export class StepperPrimitives<S extends readonly Step[]> extends StepperControl
 		} else {
 			const step = this.#step(id ?? "");
 			if (kind === "content") attrs = contentAttrs(ui, step, view.current.id === step.id);
-			else {
+			else if (kind === "description") {
+				// Outside an item it is only text: no trigger points at it.
+				attrs = {
+					"data-component": "stepper-description",
+					...(this.#descriptions.get(step.id) === element
+						? descriptionAttrs(ui, step.id, this.#within(element, "trigger"))
+						: undefined),
+				};
+			} else {
 				const item = this.at(step.id as Id<S>);
-				if (kind === "item") attrs = itemAttrs(item, ui.tabs && this.#inList(element));
-				else if (kind === "indicator") attrs = indicatorAttrs(item);
+				if (kind === "item") {
+					attrs = itemAttrs(item, ui.tabs && this.#inList(element), ui);
+					// Without triggers the item points at its status: after your own ids.
+					if (attrs["aria-describedby"]) {
+						attrs["aria-describedby"] = joinIds(attributes.theirs("aria-describedby"), statusIds(ui, item));
+					}
+				} else if (kind === "indicator") attrs = indicatorAttrs(item);
 				else {
 					if (!item.pending) this.#blocked.set(step.id, item.disabled);
+					// Only a description on the page: an id that leads nowhere is noise for auditors.
+					const description = this.#descriptions.get(step.id);
 					attrs = {
 						type: button(element),
-						...triggerAttrs(ui, item, off() || !!this.#blocked.get(step.id), this.steps.length),
+						...triggerAttrs(ui, item, off() || !!this.#blocked.get(step.id), this.steps.length, !!description),
+						// Yours first, then the step's description (by the id you gave it, if any) and its status.
+						"aria-describedby": joinIds(
+							attributes.theirs("aria-describedby"),
+							description && (this.#attrs(description).theirs("id") ?? descriptionId(ui, step.id)),
+							statusIds(ui, item),
+						),
 					};
 				}
 			}
@@ -289,7 +361,7 @@ export class StepperPrimitives<S extends readonly Step[]> extends StepperControl
 		if (!control && (attributes.theirs("aria-label") ?? attributes.theirs("aria-labelledby")) !== undefined) {
 			attrs["aria-label"] = attrs["aria-labelledby"] = undefined;
 		}
-		attributes.write(attrs, control ? CONTROL : STRUCTURE);
+		attributes.write(attrs, control ? CONTROL : kind === "description" ? DESCRIPTION : STRUCTURE);
 	}
 
 	#inList(element: Element) {
@@ -297,12 +369,24 @@ export class StepperPrimitives<S extends readonly Step[]> extends StepperControl
 		return false;
 	}
 
-	/** The part an event came from: the closest marked element, as long as it belongs to this controller. */
+	/** Whether a part of `kind` holds `element`, across the shadow roots of child components. */
+	#within(element: Element, kind: Kind) {
+		for (let at: Node | null = element.parentNode ?? null; at && at !== this.#root; ) {
+			if (this.#parts.get(at as Element)?.kind === kind) return true;
+			at = at.parentNode ?? (at as Partial<ShadowRoot>).host ?? null;
+		}
+		return false;
+	}
+
+	/**
+	 * The control an event came from: the closest marked element, as long as it belongs to this
+	 * controller. A part inside a trigger (its indicator, its description) passes the click on to it.
+	 */
 	#from(event: Event): [Element, Part] | undefined {
 		for (const node of event.composedPath()) {
 			if (node === this.#root) return;
 			const found = this.#parts.get(node as Element);
-			if (found) return [node as Element, found];
+			if (found && found.kind !== "indicator" && found.kind !== "description") return [node as Element, found];
 		}
 	}
 
@@ -379,21 +463,43 @@ export class StepperPrimitives<S extends readonly Step[]> extends StepperControl
 	}
 
 	#paintAll(view: Stepper<S>) {
-		// A child expression that ends right at the root's closing tag clears everything after
-		// itself when it changes, the live region included: put it back.
-		if (this.#root && this.#region && this.#region.parentNode !== this.#root) this.#root.append(this.#region);
+		const ui = this.#ui;
+		const root = this.#root;
+		if (root) {
+			// A child expression that ends right at the root's closing tag clears everything after
+			// itself when it changes, the live region and the status texts included: put them back.
+			if (this.#region && this.#region.parentNode !== root) root.append(this.#region);
+			const texts = statuses(ui, this.#messages);
+			this.#texts.forEach((span, index) => {
+				const { text } = texts[index];
+				if (span.textContent !== text) span.textContent = text;
+				if (span.parentNode !== root) root.append(span);
+			});
+			// The root's name, which a tablist repeats.
+			const attributes = this.#attrs(root);
+			ui.label = attributes.theirs("aria-label");
+			ui.labelledby = attributes.theirs("aria-labelledby");
+		}
 		// Tabs need triggers: count the ones the template has now. `isLinear` comes from the flow,
 		// so a controller that follows a flow owned elsewhere knows it too.
 		let triggers = 0;
-		for (const { kind } of this.#parts.values()) if (kind === "trigger") triggers++;
-		this.#ui.tabs = !view.isLinear && triggers > 0;
+		this.#descriptions.clear();
+		for (const [element, { kind, step }] of this.#parts) {
+			if (kind === "trigger") triggers++;
+			else if (kind === "description" && step && !this.#descriptions.has(step) && this.#within(element, "item")) {
+				this.#descriptions.set(step, element);
+			}
+		}
+		ui.triggers = triggers > 0;
+		ui.tabs = !view.isLinear && ui.triggers;
 		for (const [element, value] of this.#parts) this.#paint(element, value);
 		// Once every part is painted: a trigger's List says what it is only after its own paint.
 		// Without a root, `hostUpdated` reports that instead.
-		if (!development() || !this.#root) return;
+		if (!development() || !root) return;
 		for (const [element, value] of this.#parts) {
 			if (this.#checked.has(element)) continue;
 			this.#checked.add(element);
+			if (value.kind === "root") checkRoot(element);
 			if (value.kind === "trigger") checkTrigger(element, value.step ?? "");
 			this.#checkInside(element, value);
 			this.#checkScope(element, value);
@@ -420,19 +526,19 @@ export class StepperPrimitives<S extends readonly Step[]> extends StepperControl
 
 	/**
 	 * Development only. Ids do not cross shadow roots: a panel the root cannot find by id gets no
-	 * focus when its step opens, and a tab and a panel in different roots cannot name each other.
+	 * focus when its step opens, a tab and a panel in different roots cannot name each other, and
+	 * a trigger cannot point at the status texts the root holds.
 	 */
 	#checkScope(element: Element, { kind, step }: Part) {
 		const root = this.#root;
 		if (!root || element.getRootNode() === root.getRootNode()) return;
-		// A trigger is referred to by id as a tab, or when it names a panel whose step has no title.
-		const named = typeof (this.steps[this.#positions.get(step ?? "") ?? -1] as { title?: unknown })?.title === "string";
-		if (kind !== "content" && !(kind === "trigger" && (this.#ui.tabs || !named))) return;
+		// Every trigger points at its step's status by id, and so does an item when there are no triggers.
+		if (kind !== "content" && kind !== "trigger" && !(kind === "item" && !this.#ui.triggers)) return;
 		warn(
 			"SZ004",
 			`The ${kind}() part of step "${step}" is rendered in a different shadow root than root(), so the ids ` +
-				"that tie triggers, panels and focus together cannot reach it. Render triggers and panels in the " +
-				"same shadow root as root(); a child component can render the other parts.",
+				"that tie triggers, panels, step statuses and focus together cannot reach it. Render triggers and " +
+				"panels in the same shadow root as root(); a child component can render the other parts.",
 		);
 	}
 

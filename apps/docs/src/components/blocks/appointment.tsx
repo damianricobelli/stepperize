@@ -19,6 +19,7 @@ export function AppointmentBlock() {
 
 	return (
 		<Stepper.Root
+			aria-label="Book an appointment"
 			linear
 			className="w-full max-w-xl rounded-xl border bg-background p-6 shadow-sm"
 		>

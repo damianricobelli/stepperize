@@ -161,6 +161,24 @@ for a personal account and on `team` for a team.
 A skipped step is never entered, so it stays
 [`pending`](/docs/v9/:framework/concepts/step-state) and stores no data.
 
+## Changing an earlier answer
+
+Someone can go back and give an answer that sends the flow another way. In
+the first example, a team account completes `team`; changing the account to
+personal skips it. When `next()` accepts the new answer, the steps the flow
+no longer leads through stop being `complete` and leave `output`, so
+`onFinish` never submits them. Their data stays in `stepper.data` and in the
+snapshot: changing the answer back leads to the step again, filled in, and
+`next()` validates it once more.
+
+To know which steps are on the way, the flow follows `next` from the first
+step, running each branch on the output of its step. A branch on a step
+without output (not validated yet, or restored from a snapshot) cannot run, so
+until it does, no step after it counts as skipped. Restored steps get their
+output back when the flow finishes, and skipped ones are left out of
+`onFinish` then. Branches can run more than once, so keep them free of side
+effects.
+
 ## More than one ending
 
 Without an entry, a step leads to the one after it in the list, so only the

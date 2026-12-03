@@ -56,6 +56,7 @@ function toErrors(
 export function UserOnboardingBlock() {
 	return (
 		<Stepper.Root
+			aria-label="Onboarding"
 			className="w-full max-w-lg rounded-xl border bg-background p-6 shadow-sm"
 			linear
 			// `next()` on the last step finishes the flow, once: return the request

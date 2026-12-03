@@ -8,7 +8,7 @@ const { Stepper } = defineStepper([
 ]);
 </script>
 
-<Stepper.Root class="not-prose my-4 flex flex-col gap-4 rounded-lg border p-4 text-sm" data-demo="svelte">
+<Stepper.Root aria-label="Sign up" class="not-prose my-4 flex flex-col gap-4 rounded-lg border p-4 text-sm" data-demo="svelte">
 	<!-- The snippet receives the reactive stepper: `isFinished` and `isLast` come from the flow, not local state. -->
 	{#snippet children(stepper)}
 		<Stepper.List class="flex gap-2">

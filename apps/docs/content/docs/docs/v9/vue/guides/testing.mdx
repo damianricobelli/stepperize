@@ -235,7 +235,7 @@ on the flow:
 | Flow | The current step is |
 | --- | --- |
 | `linear` | A `button` with `aria-current="step"` |
-| Free navigation | A `tab` with `aria-selected="true"` (or `getByRole("tab", { selected: true })`) |
+| Free navigation | A `tab` with `aria-selected="true"` and `aria-current="step"` (or `getByRole("tab", { selected: true })`) |
 | No triggers | The only `group` panel on the page with the step's `title` as its name |
 
 `data-state`, `data-invalid`, `data-disabled` and `data-pending` are part of
@@ -308,14 +308,18 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-vue";
 import CheckoutSteps from "./CheckoutSteps.vue";
 
-test("arrow keys move between the tabs", async () => {
+test("arrow keys move focus between the tabs, Enter selects", async () => {
   await render(CheckoutSteps);
 
-  await userEvent.click(page.getByRole("tab", { name: "Shipping" }));
+  await userEvent.click(page.getByRole("tab", { name: /Shipping/ }));
   await userEvent.keyboard("{ArrowRight}");
 
-  await expect.element(page.getByRole("tab", { name: "Payment" })).toHaveAttribute("aria-selected", "true");
-  await expect.element(page.getByRole("tab", { name: "Payment" })).toHaveFocus();
+  const payment = page.getByRole("tab", { name: /Payment/ });
+  await expect.element(payment).toHaveFocus();
+  await expect.element(payment).toHaveAttribute("aria-selected", "false");
+
+  await userEvent.keyboard("{Enter}");
+  await expect.element(payment).toHaveAttribute("aria-selected", "true");
 });
 ```
 

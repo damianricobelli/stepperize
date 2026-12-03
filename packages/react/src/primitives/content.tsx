@@ -1,6 +1,6 @@
 import { fail, type Step } from "@stepperize/core";
 import type { Scope } from "../definition";
-import { element, panelId, primitive, triggerId, useDevRef, useUi } from "./shared";
+import { element, INERT, panelId, primitive, triggerId, useDevRef, useUi } from "./shared";
 import type { Component, ContentProps } from "./types";
 
 export function createContent<S extends readonly Step[]>(scope: Scope<S>): Component<ContentProps<S>> {
@@ -23,8 +23,10 @@ export function createContent<S extends readonly Step[]>(scope: Scope<S>): Compo
 			role: ui.tabs ? ("tabpanel" as const) : ("group" as const),
 			"aria-label": named ? title : undefined,
 			"aria-labelledby": named ? undefined : triggerId(ui, step),
-			// Inactive panels stay mounted (form state survives) but hidden.
+			// Inactive panels stay mounted (form state survives) but hidden, and inert in case a style shows
+			// them (a leave transition, `display` from a class): nobody can focus what is not the current step.
 			hidden: !active || undefined,
+			inert: active ? undefined : INERT,
 			// Tab panels are a tab stop; groups only receive focus programmatically.
 			tabIndex: active && ui.tabs ? 0 : -1,
 			...rest,

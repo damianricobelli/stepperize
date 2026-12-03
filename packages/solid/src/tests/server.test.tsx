@@ -49,6 +49,32 @@ it("renders the stepper and the primitives on the server without browser globals
 	warnings.mockRestore();
 });
 
+it("points a trigger at its Description in the server HTML only when the step renders one", () => {
+	const html = renderToString(() => <Full aria-label="Sign up" />);
+	const describedBy = Array.from(html.matchAll(/aria-describedby="([^"]*)"/g), (match) => match[1]);
+	// The Description is inside each trigger: the server counts it before writing the trigger's attributes.
+	expect(describedBy).toHaveLength(3);
+	expect(describedBy.every((ids) => ids.includes("description-"))).toBe(true);
+	const flow = defineStepper([
+		{ id: "cart", title: "Cart" },
+		{ id: "review", title: "Review" },
+	]);
+	const bare = renderToString(() => (
+		<flow.Stepper.Root aria-label="Checkout">
+			<flow.Stepper.List>
+				{(_step) => (
+					<flow.Stepper.Item>
+						<flow.Stepper.Trigger>
+							<flow.Stepper.Title />
+						</flow.Stepper.Trigger>
+					</flow.Stepper.Item>
+				)}
+			</flow.Stepper.List>
+		</flow.Stepper.Root>
+	));
+	expect(bare).not.toContain("description-");
+});
+
 /** A saved snapshot loaded the way a SolidStart route loads it: the flow waits under Suspense. */
 function Resumed(props: { onChange: () => void; onInvalidStep: () => void }) {
 	const [saved] = createResource(

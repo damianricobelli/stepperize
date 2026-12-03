@@ -123,6 +123,27 @@ press it.
 <button data-component="stepper-trigger">Account</button>
 ```
 
+## SZ006
+
+**Warning.** A root has no name of its own, so screen readers call it
+"Stepper": a word that says nothing about the flow, in English whatever the
+page's language. The tablist repeats the root's name, so it says nothing
+either. Every binding checks the root once it is on the page, in development.
+
+```tsx
+// Wrong
+<Stepper.Root>…</Stepper.Root>
+
+// Right
+<Stepper.Root aria-label="Sign up">…</Stepper.Root>
+```
+
+```html
+<!-- Right: named by a visible heading -->
+<h2 id="checkout-title">Checkout</h2>
+<div data-component="stepper" aria-labelledby="checkout-title">…</div>
+```
+
 ## SZ100
 
 **Error.** A component read a flow that is not provided above it.

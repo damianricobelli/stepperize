@@ -41,6 +41,7 @@ export function AiWorkflowBlock() {
 
 	return (
 		<Stepper.Root
+			aria-label="AI workflow"
 			className="w-full max-w-sm overflow-hidden rounded-xl border bg-background shadow-sm"
 			guard={async ({ from, direction, data }) => {
 				if (from.id !== "prompt" || direction !== "next") return true;

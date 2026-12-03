@@ -1,5 +1,8 @@
 import type { Id, Options, Step, Stepper, StepState } from "@stepperize/core";
+import type { Messages } from "@stepperize/core/primitives";
 import type React from "react";
+
+export type { Messages };
 
 /** Props a render function receives: spread them all, including `ref` and `children`. */
 export type RenderProp<E extends React.ElementType> = (props: React.ComponentPropsWithRef<E>) => React.ReactNode;
@@ -20,6 +23,11 @@ export type RootProps<S extends readonly Step[]> = Omit<
 > &
 	Options<S> & {
 		orientation?: Orientation;
+		/**
+		 * What a step's status is called for screen readers: each trigger is described as
+		 * "Completed", "Not completed" or "Has errors". Pass them in your page's language.
+		 */
+		messages?: Partial<Messages>;
 		ref?: React.Ref<HTMLDivElement>;
 		/** Content, or a function receiving the current stepper. */
 		children?: React.ReactNode | ((stepper: Stepper<S>) => React.ReactNode);

@@ -30,7 +30,10 @@ export function ProductTourBlock() {
 	const [started, setStarted] = useState(false);
 
 	return (
-		<Stepper.Root className="w-full max-w-sm overflow-hidden rounded-2xl border bg-background shadow-sm">
+		<Stepper.Root
+			aria-label="Product tour"
+			className="w-full max-w-sm overflow-hidden rounded-2xl border bg-background shadow-sm"
+		>
 			{(stepper) => {
 				const { icon: Icon, tint } = art[stepper.current.id];
 				return (

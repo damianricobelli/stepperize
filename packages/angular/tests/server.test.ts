@@ -46,6 +46,10 @@ it("renders the stepper and the primitives on the server without browser globals
 	expect(html).not.toMatch(/data-step="cart"[^>]*hidden/);
 	// The live region is added in the browser, after hydration.
 	expect(html).not.toContain("aria-live");
+	// So are the status texts, which the server's triggers already point at.
+	expect(html).toMatch(/<button[^>]*data-step="review"[^>]*aria-describedby="[^"]*status-pending"/);
+	expect(html).not.toMatch(/<span[^>]*id="[^"]*status-/);
+	expect(html).toMatch(/<div[^>]*data-step="review"[^>]*inert=""[^>]*>Review form<\/div>/);
 	expect(errors).not.toHaveBeenCalled();
 	expect(onChange).not.toHaveBeenCalled();
 	expect(onInvalidStep).not.toHaveBeenCalled();

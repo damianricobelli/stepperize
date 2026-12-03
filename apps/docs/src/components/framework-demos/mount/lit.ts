@@ -22,7 +22,7 @@ class LitDemo extends LitElement {
 		const stepper = s.value;
 		const panel = "rounded-md bg-fd-muted p-3";
 		return html`
-			<div ${s.root()} data-demo="lit" class="not-prose my-4 flex flex-col gap-4 rounded-lg border p-4 text-sm">
+			<div ${s.root()} aria-label="Sign up" data-demo="lit" class="not-prose my-4 flex flex-col gap-4 rounded-lg border p-4 text-sm">
 				<ol ${s.list()} class="flex gap-2">
 					${s.steps.map(
 						(step, index) => html`
@@ -38,7 +38,9 @@ class LitDemo extends LitElement {
 									>
 									<span class="flex flex-col">
 										<span class="font-medium">${step.title}</span>
-										<span class="text-xs text-fd-muted-foreground">${step.description}</span>
+										<span ${s.description(step.id)} class="text-xs text-fd-muted-foreground"
+											>${step.description}</span
+										>
 									</span>
 								</button>
 							</li>

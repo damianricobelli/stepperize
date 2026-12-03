@@ -50,7 +50,8 @@ export type FlowOutput<S extends readonly Step[]> = { [I in Id<S>]?: Output<S, I
 
 /**
  * - `"current"`: the step being shown.
- * - `"complete"`: `next()` validated it and moved on, and its data has not changed since.
+ * - `"complete"`: `next()` validated it and moved on, its data has not changed since, and the
+ *   answers still lead through it: a step a changed answer skips is `"pending"` again, with its data kept.
  * - `"pending"`: everything else.
  */
 export type StepState = "pending" | "current" | "complete";
@@ -101,6 +102,10 @@ export type Options<S extends readonly Step[]> = {
 	 * more than one ending; a branch may also return `null`. The second argument
 	 * is the data of every step, for branches that depend on an earlier answer.
 	 *
+	 * When a changed answer sends the flow another way, the steps it no longer
+	 * leads through stop being complete and leave `output`, but keep their data.
+	 * Branches can run more than once: keep them free of side effects.
+	 *
 	 * @example
 	 * next: {
 	 *   account: (data) => (data.type === "team" ? "team" : "payment"),
@@ -120,7 +125,8 @@ export type Options<S extends readonly Step[]> = {
 	/**
 	 * Called once when `next()` completes the last step. Submit here. `output` is
 	 * what the schemas produced for every complete step (transforms and defaults
-	 * applied); `data` is everything as it was typed. Return a promise and the
+	 * applied), so never a step the answers skipped; `data` is everything as it
+	 * was typed, skipped steps included. Return a promise and the
 	 * flow stays pending until it settles; if it rejects, so does `next()` and
 	 * the flow is not finished, so the user can try again.
 	 */

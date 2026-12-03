@@ -24,12 +24,14 @@ otherwise it throws [SZ100](/docs/v9/core/errors#sz100).
 | --- | --- | --- |
 | `stepperRoot` | `StepperRef` | Required. What `injectStepper()` or `injectStepperContext()` returned. Bind another stepper and everything follows it. |
 | `orientation` | `"horizontal" \| "vertical"` | Default `"horizontal"`. |
-| `aria-label` | `string` | The name of the stepper. Default "Stepper". |
+| `aria-label` | `string` | The name of the stepper. Default "Stepper"; development builds warn without a name of your own ([SZ006](/docs/v9/core/errors#sz006)). The tablist repeats it. |
+| `aria-labelledby` | `string` | Names the stepper after a visible heading instead. The tablist repeats it. |
+| `messages` | `{ complete?, pending?, invalid? }` | What screen readers hear as each step's status. Default "Completed", "Not completed", "Has errors". |
 
 The element gets `role="group"`. While an async check or `onFinish` runs it has
 `aria-busy` and `data-pending`; once the flow has finished it has
 `data-finished`. In the browser, a visually hidden live region is appended to
-it for announcements.
+it for announcements, and the hidden status texts that triggers point at.
 
 Components inside it get its stepper from `injectStepperContext()`, as they
 would from `provideStepper()`.
@@ -91,7 +93,9 @@ One step: `data-state`, `data-invalid`, `data-disabled`, and
 
 Goes to its step when pressed. It is disabled when `linear` does not allow
 reaching the step. In a flow that is not linear it is a `tab`; in a linear flow
-it is a plain button, with `aria-current="step"` on the current one.
+it is a plain button, and the current one has `aria-current="step"` in
+both. Its `aria-describedby` points at the step's description and status,
+after any ids you pass.
 
 The flow decides its attributes, except `type`: a `<button>` gets
 `type="button"` unless you wrote one. On an element without a native
@@ -182,9 +186,24 @@ becomes the union of their ids, and the template type-checker reports any
 other id given to `stepperContent`, `stepperItem`, `stepperTrigger` or
 `stepperIndicator`. See [typed step ids](/docs/v9/angular/guides/primitives#typed-step-ids).
 
-## Titles and descriptions
+## stepperDescription
 
-There are no title or description directives: write `{{ step.title }}`.
+```html
+<button stepperTrigger>
+  {{ step.title }}
+  <small stepperDescription>{{ step.description }}</small>
+</button>
+```
+
+Marks a step's description. Inside a `stepperItem` it gets the id its
+trigger's `aria-describedby` points at; inside the `stepperTrigger` it also
+gets `aria-hidden`, so it is read as the trigger's description and not a second
+time as part of its name. The trigger only points at a description that is on
+the page. Do not write an `id` on it: the trigger points at the id it is given.
+
+## Titles
+
+There is no title directive: write `{{ step.title }}`.
 
 ## Diagnostics
 

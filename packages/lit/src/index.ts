@@ -24,7 +24,7 @@ export type {
 	Stepper,
 	StepState,
 } from "@stepperize/core";
-export type { ItemValue, Orientation } from "@stepperize/core/primitives";
+export type { ItemValue, Messages, Orientation } from "@stepperize/core/primitives";
 export type { ControllerSource, MaybeGetter } from "./controller";
 export { StepperController } from "./controller";
 export type { Definition } from "./definition";

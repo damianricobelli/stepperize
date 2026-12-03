@@ -3,8 +3,8 @@ Every step is in exactly one state.
 | State | Meaning |
 | --- | --- |
 | `current` | The step being shown. |
-| `complete` | `next()` validated this step and moved on, and its data has not changed since. |
-| `pending` | Everything else: not reached yet, left without being validated, or edited after it was validated. |
+| `complete` | `next()` validated this step and moved on, its data has not changed since, and the flow's answers still lead through it. |
+| `pending` | Everything else: not reached yet, left without being validated, edited after it was validated, or skipped by a later answer. |
 
 <FrameworkCode>
 
@@ -76,12 +76,15 @@ flow.state("shipping"); // "complete" again
 
 ## What undoes completion
 
-A step is complete for as long as its data is what `next()` validated. Two
-things end that:
+A step is complete for as long as its data is what `next()` validated and the
+flow still leads through it. Three things end that:
 
 - `setData` writes a different value to it. Writing the same value (compared
   with `Object.is`) changes nothing.
 - A `next(data)` called from it is rejected by the schema.
+- A `next()` that changes an earlier answer sends the flow another way, so it
+  no longer leads through the step. Its data is kept. See
+  [Changing an earlier answer](/docs/v9/:framework/guides/branching#changing-an-earlier-answer).
 
 ```ts
 await flow.goTo("shipping");

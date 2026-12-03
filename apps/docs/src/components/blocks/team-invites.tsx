@@ -30,6 +30,7 @@ const { Stepper } = team;
 export function TeamInvitesBlock() {
 	return (
 		<Stepper.Root
+			aria-label="Invite your team"
 			linear
 			className="w-full max-w-sm rounded-xl border bg-background p-5 shadow-sm"
 		>

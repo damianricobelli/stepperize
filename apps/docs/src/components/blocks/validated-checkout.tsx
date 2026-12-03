@@ -68,6 +68,7 @@ function toErrors(
 export function ValidatedCheckoutBlock() {
 	return (
 		<checkout.Stepper.Root
+			aria-label="Checkout"
 			linear
 			className="w-full max-w-md rounded-xl border bg-background p-6 shadow-sm"
 		>

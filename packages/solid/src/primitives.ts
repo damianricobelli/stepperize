@@ -1,7 +1,9 @@
 import { fail, type Step, warn } from "@stepperize/core";
 import {
+	checkRoot,
 	checkTrigger,
 	contentAttrs,
+	descriptionAttrs,
 	focusInside,
 	HIDDEN,
 	type ItemValue,
@@ -9,6 +11,7 @@ import {
 	itemAttrs,
 	itemBits,
 	itemValue,
+	joinIds,
 	listAttrs,
 	navAttrs,
 	navBits,
@@ -18,6 +21,7 @@ import {
 	reportError,
 	rootAttrs,
 	statusBits,
+	statuses,
 	stepChanged,
 	triggerAttrs,
 	type Ui,
@@ -37,6 +41,7 @@ import {
 	on,
 	onCleanup,
 	onMount,
+	children as resolveChildren,
 	Show,
 	splitProps,
 	untrack,
@@ -76,6 +81,13 @@ const ItemContext = createContext<ItemValue>();
 const IndexContext = createContext(-1);
 /** `tabs` is true inside a tablist: its items are presentational. */
 const TablistContext = createContext<{ readonly tabs: boolean }>();
+/** `true` inside a `Stepper.Trigger`: a Description there is its description, not part of its name. */
+const TriggerContext = createContext(false);
+/**
+ * Whether the enclosing Item holds a Description: its trigger only points at one
+ * that is on the page. Each Description counts itself while it is mounted.
+ */
+const DescribedContext = createContext<{ readonly described: boolean; add: () => void }>();
 
 const useRoot = () => useContext(UiContext) ?? fail("SZ100", "Missing Stepper.Root. Render the primitives inside it.");
 
@@ -182,7 +194,7 @@ const resolve = <T>(children: JSX.Element | ((value: T) => JSX.Element), value: 
 
 function createRoot<S extends readonly Step[]>(scope: Scope<S>): Component<RootProps<S>> {
 	return (props) => {
-		const [, local, rest] = splitProps(props, OPTION_KEYS, ["orientation", "children", "ref"]);
+		const [, local, rest] = splitProps(props, OPTION_KEYS, ["orientation", "messages", "children", "ref"]);
 		// Only the option keys are read from the props, never the children or attributes.
 		const shared = scope.useFlow(props);
 		// The same on the server and the client. The dash keeps one Root's prefix from starting another's.
@@ -200,7 +212,17 @@ function createRoot<S extends readonly Step[]>(scope: Scope<S>): Component<RootP
 			},
 			// The policy the flow applies, so the markup never disagrees with what a click does.
 			get tabs() {
-				return !shared.stepper.isLinear && (!mounted() || triggers() > 0);
+				return !shared.stepper.isLinear && ui.triggers;
+			},
+			get triggers() {
+				return !mounted() || triggers() > 0;
+			},
+			// The Root's name, which a tablist repeats.
+			get label() {
+				return rest["aria-label"];
+			},
+			get labelledby() {
+				return rest["aria-labelledby"];
 			},
 		};
 		const value: RootValue = {
@@ -227,6 +249,13 @@ function createRoot<S extends readonly Step[]>(scope: Scope<S>): Component<RootP
 		);
 		createEffect(on(index, () => stepChanged(root, region, shared.flow.current, ui, inside), { defer: true }));
 		const attrs: () => object = () => rootAttrs(orientation(), status());
+		// What each trigger's `aria-describedby` points at: three hidden spans, their text in the page's language.
+		const texts = createMemo(() => statuses(ui, local.messages));
+		if (DEV) {
+			onMount(() => {
+				if (root) checkRoot(root);
+			});
+		}
 
 		return createComponent(scope.FlowContext.Provider, {
 			value: shared,
@@ -253,6 +282,17 @@ function createRoot<S extends readonly Step[]>(scope: Scope<S>): Component<RootP
 											"aria-live": "polite",
 											style: HIDDEN,
 										}),
+										// Fixed ids: only each span's text follows `messages`, never the Root's content.
+										...statuses(ui).map(({ id }, index) =>
+											createComponent(Dynamic<"span">, {
+												component: "span",
+												id,
+												hidden: true,
+												get children() {
+													return texts()[index].text;
+												},
+											}),
+										),
 									];
 								},
 							}),
@@ -279,7 +319,15 @@ function createList<S extends readonly Step[]>(scope: Scope<S>) {
 					"List",
 					"ol",
 					local,
-					mergeProps(() => listAttrs(ui, orientation()), rest),
+					mergeProps(() => {
+						const attrs = listAttrs(ui, orientation());
+						// A name you give the List wins: then neither of the Root's is added, since an
+						// `aria-labelledby` from the Root would override your `aria-label`.
+						if (rest["aria-label"] !== undefined || rest["aria-labelledby"] !== undefined) {
+							attrs["aria-label"] = attrs["aria-labelledby"] = undefined;
+						}
+						return attrs;
+					}, rest),
 					NONE,
 					{
 						// Solid types `currentTarget` as the element the handler is on.
@@ -313,6 +361,8 @@ function createItem<S extends readonly Step[]>(scope: Scope<S>) {
 	return polymorphic<"li", ItemOwnProps<S>>((props) => {
 		const [local, rest] = splitProps(props, ["step", "children", "as", "ref"]);
 		const tablist = useContext(TablistContext);
+		// A Provider without a Root has Items too: they render as before.
+		const ui = useContext(UiContext)?.ui;
 		const auto = useContext(IndexContext);
 		const { view } = scope.useShared();
 		const index = () => (local.step === undefined ? auto : (scope.positions.get(local.step) ?? -1));
@@ -347,21 +397,43 @@ function createItem<S extends readonly Step[]>(scope: Scope<S>) {
 				return value().pending;
 			},
 		};
+		// Without triggers the Items are a display of the progress: they say which step is current,
+		// and each one points at its status, as a trigger would.
+		const attrs = createMemo(() => itemAttrs(value(), !!tablist?.tabs, ui));
+		// Counted while the Descriptions set up, before anything is rendered, so the server knows too.
+		const [descriptions, setDescriptions] = createSignal(0);
+		const described = {
+			get described() {
+				return descriptions() > 0;
+			},
+			add: () => {
+				setDescriptions((count) => count + 1);
+				onCleanup(() => setDescriptions((count) => count - 1));
+			},
+		};
 		return createComponent(ItemContext.Provider, {
 			value: item,
 			get children() {
-				return element(
-					"Item",
-					"li",
-					local,
-					mergeProps(() => itemAttrs(value(), !!tablist?.tabs), rest),
-					NONE,
-					{
-						get children() {
-							return resolve(local.children, item);
-						},
+				return createComponent(DescribedContext.Provider, {
+					value: described,
+					get children() {
+						return element(
+							"Item",
+							"li",
+							local,
+							mergeProps(attrs, rest),
+							// Yours first, then the step's status.
+							() => ({
+								"aria-describedby": joinIds(rest["aria-describedby"] as string, attrs()["aria-describedby"] as string),
+							}),
+							{
+								get children() {
+									return resolve(local.children, item);
+								},
+							},
+						);
 					},
-				);
+				});
 			},
 		});
 	});
@@ -374,27 +446,57 @@ function createTrigger<S extends readonly Step[]>(scope: Scope<S>) {
 		// Read lazily in the handler: the item above already follows this step.
 		const { flow } = scope.useShared();
 		const item = useItem<S>();
-		onMount(register);
+		const parts = useContext(DescribedContext);
+		const [mounted, setMounted] = createSignal(false);
+		onMount(() => {
+			register();
+			setMounted(true);
+		});
+		// A Description after the trigger counts itself too late for the server. Until mounted, keep what the
+		// trigger first saw, the same on both sides: a change hydration skips would never reach the DOM.
+		let first: boolean | undefined;
+		const described = () => {
+			const now = !!parts?.described;
+			first ??= now;
+			return mounted() ? now : first;
+		};
 		// Only steps blocked before the running move are natively `disabled`: see `triggerAttrs`.
 		let blocked = item.disabled;
 		const disabled = createMemo(() => {
 			if (!item.pending) blocked = item.disabled;
 			return !!local.disabled || blocked;
 		});
+		// Set up before the attributes are read, the server's included: a Description in here has
+		// counted itself by then. A Description in here describes the trigger rather than adding to its name.
+		const children = resolveChildren(() =>
+			createComponent(TriggerContext.Provider, {
+				value: true,
+				get children() {
+					return local.children;
+				},
+			}),
+		);
 		return element(
 			"Trigger",
 			"button",
 			local,
 			// A default only: with `as`, the type of your own element stands. A trigger is often a link.
 			mergeProps(() => (local.as ? {} : { type: "button" }), rest),
-			() => triggerAttrs(ui, item, disabled(), scope.steps.length),
+			() => {
+				const attrs = triggerAttrs(ui, item, disabled(), scope.steps.length, described());
+				// Yours first, then the step's Description and its status ("Completed", "Not completed", "Has errors").
+				return {
+					...attrs,
+					"aria-describedby": joinIds(rest["aria-describedby"] as string, attrs["aria-describedby"] as string),
+				};
+			},
 			{
 				onClick: (event: MouseEvent) => {
 					call(local.onClick ?? local.onclick, event);
 					if (!event.defaultPrevented && !item.pending) flow.goTo(item.step.id).catch(reportError);
 				},
 				get children() {
-					return local.children;
+					return children();
 				},
 			},
 			(node) => checkTrigger(node, item.step.id),
@@ -407,11 +509,18 @@ function createText(field: "title" | "description") {
 	return polymorphic<"span">((props) => {
 		const [local, rest] = splitProps(props, ["children", "as", "ref"]);
 		const item = useContext(ItemContext);
+		const ui = useContext(UiContext)?.ui;
+		const inTrigger = useContext(TriggerContext);
+		if (field === "description" && item && ui) useContext(DescribedContext)?.add();
+		// A Description in an Item is what its trigger's `aria-describedby` points at. Inside the trigger it is
+		// hidden as well, so it is read once, as the description, and not again as part of the name.
+		const described = () =>
+			field === "description" && item && ui ? descriptionAttrs(ui, item.step.id, inTrigger) : {};
 		return element(
 			field === "title" ? "Title" : "Description",
 			"span",
 			local,
-			mergeProps({ "data-component": `stepper-${field}` }, rest),
+			mergeProps({ "data-component": `stepper-${field}` }, described, rest),
 			NONE,
 			{
 				get children() {

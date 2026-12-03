@@ -13,7 +13,10 @@ export function DevicePairingBlock() {
 	const [finished, setFinished] = useState(false);
 
 	return (
-		<Stepper.Root className="w-full max-w-sm overflow-hidden rounded-xl border bg-background shadow-sm">
+		<Stepper.Root
+			aria-label="Pair a device"
+			className="w-full max-w-sm overflow-hidden rounded-xl border bg-background shadow-sm"
+		>
 			{(stepper) => (
 				<>
 					{/* Decorative art: one Stepper.Content per step lives below, with the text. */}

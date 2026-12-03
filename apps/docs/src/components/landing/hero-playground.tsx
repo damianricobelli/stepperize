@@ -101,6 +101,7 @@ export function HeroPlayground() {
 
 	return (
 		<Stepper.Root
+			aria-label="Checkout"
 			linear
 			guard={async ({ from, direction: move, signal }) => {
 				// Back, and jumps from the step list, are never checked: only

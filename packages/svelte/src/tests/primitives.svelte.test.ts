@@ -196,7 +196,9 @@ describe("navigation", () => {
 		// From the first tab, ArrowRight lands on the third: the second is the application's to block.
 		tab("First").focus();
 		await userEvent.keyboard("{ArrowRight}");
-		expect([output(), document.activeElement]).toEqual(["third", tab("Third")]);
+		expect([output(), document.activeElement]).toEqual(["first", tab("Third")]);
+		await userEvent.keyboard("{Enter}");
+		expect(output()).toBe("third");
 		const back = screen.getByRole("button", { name: "Back" }).element() as HTMLButtonElement;
 		expect(back.disabled).toBe(false);
 		await rerender({ off: { prev: true } });
@@ -269,10 +271,15 @@ describe("navigation", () => {
 		screen.getByRole("tab", { name: /First/ }).element().focus();
 		await userEvent.keyboard("{ArrowLeft}");
 		const second = screen.getByRole("tab", { name: /Second/ }).element();
+		// Manual activation: the keys move focus, Enter (or Space) picks the step.
+		expect(document.activeElement).toBe(second);
+		expect(second.getAttribute("aria-selected")).toBe("false");
+		await userEvent.keyboard("{Enter}");
 		expect(second.getAttribute("aria-selected")).toBe("true");
 		expect(document.activeElement).toBe(second);
 		await userEvent.keyboard("{End}");
 		expect(document.activeElement).toBe(screen.getByRole("tab", { name: /Third/ }).element());
+		expect(second.getAttribute("aria-selected")).toBe("true");
 	});
 
 	it("a vertical list moves with up and down, and Home goes to the first tab", async () => {
@@ -282,17 +289,130 @@ describe("navigation", () => {
 		tab("First").focus();
 		// Left and right belong to the page in a vertical list.
 		await userEvent.keyboard("{ArrowRight}");
-		expect(output()).toBe("first");
+		expect([output(), document.activeElement]).toEqual(["first", tab("First")]);
+		// The keys move focus only: the step stays until one is pressed.
 		await userEvent.keyboard("{ArrowDown}");
 		await userEvent.keyboard("{ArrowDown}");
-		expect([output(), document.activeElement]).toEqual(["third", tab("Third")]);
+		expect([output(), document.activeElement]).toEqual(["first", tab("Third")]);
 		// No wrapping past the end.
 		await userEvent.keyboard("{ArrowDown}");
-		expect(output()).toBe("third");
+		expect(document.activeElement).toBe(tab("Third"));
 		await userEvent.keyboard("{ArrowUp}");
+		expect(document.activeElement).toBe(tab("Second"));
+		await userEvent.keyboard("{Enter}");
 		expect(output()).toBe("second");
 		await userEvent.keyboard("{Home}");
-		expect([output(), document.activeElement]).toEqual(["first", tab("First")]);
+		expect([output(), document.activeElement]).toEqual(["second", tab("First")]);
+	});
+});
+
+describe("what screen readers hear about each step", () => {
+	const describedBy = (element: Element) =>
+		(element.getAttribute("aria-describedby") ?? "")
+			.split(" ")
+			.map((id) => document.getElementById(id)?.textContent?.trim())
+			.filter(Boolean);
+
+	it("describes each trigger with its Description and its status, read once", async () => {
+		const { container } = await full({ "aria-label": "Sign up" });
+		expect([tab(/First/).getAttribute("aria-current"), describedBy(tab(/First/))]).toEqual(["step", ["Start here"]]);
+		expect(describedBy(tab(/Second/))).toEqual(["Then this", "Not completed"]);
+		await userEvent.click(next());
+		expect(describedBy(tab(/First/))).toEqual(["Start here", "Completed"]);
+		expect(tab(/First/).hasAttribute("aria-current")).toBe(false);
+		expect(tab(/Second/).getAttribute("aria-current")).toBe("step");
+		// The Description is hidden inside its trigger: the name is the title alone.
+		expect(tab("First")).toBe(tab(/First/));
+		// One set of status texts per Root, hidden.
+		const texts = container.querySelectorAll('[data-component="stepper"] > span[hidden]');
+		expect(Array.from(texts, (text) => text.textContent)).toEqual(["Completed", "Not completed", "Has errors"]);
+		expect(await violations(container)).toEqual([]);
+	});
+
+	it("keeps the author's aria-describedby first", async () => {
+		await scenario("hint");
+		// No Description in these items: yours, then the status.
+		const ids = tab(/Second/)
+			.getAttribute("aria-describedby")
+			?.split(" ");
+		expect([ids?.[0], ids?.length]).toEqual(["hint", 2]);
+		expect(describedBy(tab(/Second/))).toEqual(["Saved as you go", "Not completed"]);
+		expect(tab(/First/).getAttribute("aria-describedby")).toBe("hint");
+	});
+
+	it("points a trigger only at a Description that is on the page", async () => {
+		const { container } = await scenario("bare");
+		await tick();
+		// The current step has no status and no Description: nothing to describe it with.
+		expect(tab("First").hasAttribute("aria-describedby")).toBe(false);
+		expect(tab("Second").getAttribute("aria-describedby")?.split(" ")).toHaveLength(1);
+		expect(describedBy(tab("Second"))).toEqual(["Not completed"]);
+		expect(await violations(container)).toEqual([]);
+		await userEvent.click(next());
+		expect(describedBy(tab("First"))).toEqual(["Completed"]);
+		expect(tab("Second").hasAttribute("aria-describedby")).toBe(false);
+	});
+
+	it("points at a Description again once it appears", async () => {
+		const { rerender } = await scenario("bare");
+		await tick();
+		await rerender({ show: true });
+		await tick();
+		expect(describedBy(tab(/First/))).toEqual(["Start here"]);
+		await rerender({ show: false });
+		await tick();
+		expect(tab("First").hasAttribute("aria-describedby")).toBe(false);
+	});
+
+	it("says which step failed validation", async () => {
+		await scenario("invalid");
+		await userEvent.click(next());
+		expect(describedBy(tab(/A/))).toEqual(["Has errors"]);
+	});
+
+	it("speaks the page's language and names the tablist after the root", async () => {
+		await full({ "aria-label": "Registro", messages: { complete: "Completado", pending: "Sin completar" } });
+		expect(describedBy(tab(/Second/))).toEqual(["Then this", "Sin completar"]);
+		await userEvent.click(next());
+		expect(describedBy(tab(/First/))).toEqual(["Start here", "Completado"]);
+		expect(screen.getByRole("tablist", { name: "Registro" }).element().tagName).toBe("OL");
+		// Not an attribute of the root.
+		expect(document.querySelector('[data-component="stepper"]')?.hasAttribute("messages")).toBe(false);
+	});
+
+	it("names the tablist by reference when the root is named by reference", async () => {
+		await scenario("labelledby");
+		const list = screen.getByRole("tablist", { name: "Checkout" }).element();
+		expect([list.getAttribute("aria-labelledby"), list.hasAttribute("aria-label")]).toEqual([
+			"checkout-heading",
+			false,
+		]);
+	});
+
+	it("a name you give the List wins over the root's", async () => {
+		await scenario("named-list");
+		const list = screen.getByRole("tablist", { name: "Steps" }).element();
+		expect([list.getAttribute("aria-label"), list.hasAttribute("aria-labelledby")]).toEqual(["Steps", false]);
+	});
+
+	it("a list without triggers shows the progress: the current item and each item's status", async () => {
+		const { container } = await scenario("display");
+		await tick();
+		const items = Array.from(container.querySelectorAll("li"));
+		expect(items.map((item) => item.getAttribute("aria-current"))).toEqual(["step", null, null]);
+		expect(describedBy(items[1])).toEqual(["Saved as you go", "Not completed"]);
+		await userEvent.click(next());
+		expect(items.map((item) => item.getAttribute("aria-current"))).toEqual([null, "step", null]);
+		expect(describedBy(items[0])).toEqual(["Saved as you go", "Completed"]);
+		expect(await violations(container)).toEqual([]);
+	});
+
+	it("inactive panels kept mounted are inert as well as hidden", async () => {
+		const { container } = await scenario("inert");
+		const panels = Array.from(container.querySelectorAll('[data-component="stepper-content"]'));
+		expect(panels.map((panel) => panel.getAttribute("inert"))).toEqual([null, "", ""]);
+		await userEvent.click(next());
+		expect(panels.map((panel) => panel.getAttribute("inert"))).toEqual(["", null, ""]);
 	});
 });
 
@@ -465,6 +585,8 @@ describe("nested steppers", () => {
 		}
 		tab("First").focus();
 		await userEvent.keyboard("{ArrowRight}");
+		expect(document.activeElement).toBe(tab("Second"));
+		await userEvent.keyboard("{Enter}");
 		expect([outer.current.id, inner.current.id]).toEqual(["name", "second"]);
 		expect(document.activeElement).toBe(tab("Second"));
 		await userEvent.click(tab("Done"));

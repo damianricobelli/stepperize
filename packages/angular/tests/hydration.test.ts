@@ -46,9 +46,12 @@ async function hydrate(component: Type<unknown>): Promise<ApplicationRef> {
 	return app;
 }
 
+/** What the browser adds after hydration: the live region and the status texts. */
+const SERVED = '*:not([aria-live], [data-component="stepper"] > span[hidden])';
+
 /** Every attribute of every element, minus Angular's own hydration bookkeeping. */
 const attributes = (host: Element) =>
-	Array.from(host.querySelectorAll("*:not([aria-live])"), (node) =>
+	Array.from(host.querySelectorAll(SERVED), (node) =>
 		Array.from(node.attributes, (attribute) => `${attribute.name}=${attribute.value}`)
 			.filter((attribute) => !attribute.startsWith("ngh=") && !attribute.startsWith("ng-server-context="))
 			.join(" "),
@@ -58,7 +61,8 @@ it("keeps the server HTML: hydration adopts the same elements and nothing change
 	const host = await serve(Pair, "sz-pair");
 	expect(host.querySelectorAll('[role="tablist"]').length).toBe(2);
 	const ids = Array.from(host.querySelectorAll("[id]"), (node) => node.id);
-	expect(ids.length).toBe(12);
+	// Per stepper: three triggers, three descriptions and three panels.
+	expect(ids.length).toBe(18);
 	expect(new Set(ids).size).toBe(ids.length);
 	const before = { attributes: attributes(host), nodes: Array.from(host.querySelectorAll("*")) };
 	const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -67,12 +71,14 @@ it("keeps the server HTML: hydration adopts the same elements and nothing change
 	expect(warnings).not.toHaveBeenCalled();
 	expect(errors).not.toHaveBeenCalled();
 	// The same elements, untouched: hydration adopted them instead of rendering again.
-	const after = Array.from(host.querySelectorAll("*:not([aria-live])"));
+	const after = Array.from(host.querySelectorAll(SERVED));
 	expect(after.length).toBe(before.nodes.length);
 	expect(after.every((node, index) => node === before.nodes[index])).toBe(true);
 	expect(attributes(host)).toEqual(before.attributes);
 	// The live regions arrive now, one per stepper.
 	expect(host.querySelectorAll('[aria-live="polite"]').length).toBe(2);
+	// And the status texts the triggers point at, three per stepper.
+	expect(host.querySelectorAll('[data-component="stepper"] > span[hidden]').length).toBe(6);
 	// Hydrated, not inert.
 	await userEvent.click(host.querySelectorAll<HTMLElement>('[data-component="stepper-next"]')[1]);
 	await app.whenStable();

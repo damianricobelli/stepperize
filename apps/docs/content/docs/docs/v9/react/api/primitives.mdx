@@ -15,12 +15,15 @@ Renders a `div`. Creates the flow and provides it.
 | --- | --- | --- |
 | Every [option](/docs/v9/react/api/options) | | `linear`, `next`, `guard`, `snapshot`, `step`, `onChange`, `onFinish`, `onInvalidStep`. |
 | `orientation` | `"horizontal" \| "vertical"` | Default `"horizontal"`. |
+| `messages` | `{ complete?, pending?, invalid? }` | What screen readers hear as each step's status. Default "Completed", "Not completed", "Has errors". |
 | `children` | `ReactNode \| (stepper) => ReactNode` | The function form re-renders on every change. |
 
 `onChange` is the flow's callback, not the DOM event.
 
 The element has `role="group"` and the name "Stepper"; pass `aria-label` or
-`aria-labelledby` to describe your flow. While an async check or `onFinish` runs it has
+`aria-labelledby` to describe your flow (development builds warn without one,
+[SZ006](/docs/v9/core/errors#sz006)). It also holds the hidden status texts
+that triggers point at. While an async check or `onFinish` runs it has
 `aria-busy` and `data-pending`; once the flow has finished it has
 `data-finished`.
 
@@ -33,6 +36,10 @@ Renders an `ol`.
 | `children` | `ReactNode \| (step, index) => ReactNode` | The function is called once per step; items inside it need no `step` prop. |
 | `orientation` | `"horizontal" \| "vertical"` | Defaults to the root's. |
 
+As a tablist it repeats the root's name, unless you give it `aria-label` or
+`aria-labelledby`. Arrow keys, `Home` and `End` move focus between its tabs;
+`Enter` or `Space` selects one.
+
 ## Item
 
 Renders an `li`.
@@ -41,19 +48,29 @@ Renders an `li`.
 | --- | --- | --- |
 | `step` | Step id | Required outside a `List` function. |
 
+In a stepper without triggers it has `aria-current="step"` on the current step
+and an `aria-describedby` that points at its status.
+
 ## Trigger
 
 Renders a `button` that calls `goTo` for its step. Must be inside an `Item`,
 and should be inside a `List`.
 
 It is disabled when `linear` does not allow reaching the step. In a flow that
-is not linear it is a `tab`; in a linear flow it is a plain button, with
-`aria-current="step"` on the current one.
+is not linear it is a `tab`; in a linear flow it is a plain button. The
+current one has `aria-current="step"` in both. Its `aria-describedby` points
+at the step's `Description` and status, after any ids you pass.
 
 ## Title and Description
 
 Render a `span` with the step's `title` or `description` field. Children
 replace it.
+
+Inside an `Item`, `Description` gets the id its trigger's `aria-describedby`
+points at, and the trigger only points at a `Description` that is on the page.
+Inside the `Trigger` it also gets `aria-hidden`, so it is read as the
+trigger's description and not a second time as part of its name. Do not pass
+`id` to `Description`: the trigger points at the id it is given.
 
 ## Indicator
 
@@ -69,7 +86,7 @@ in a flow rendered as tabs, and otherwise a `group` named after the step's
 | Prop | Type | Description |
 | --- | --- | --- |
 | `step` | Step id | Required. |
-| `forceMount` | `boolean` | Keep it mounted and `hidden` while its step is not current. |
+| `forceMount` | `boolean` | Keep it mounted, `hidden` and `inert` while its step is not current. |
 
 Do not pass `id`: the trigger's `aria-controls` points at the id `Content`
 is given.

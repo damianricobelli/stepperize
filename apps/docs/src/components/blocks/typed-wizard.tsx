@@ -12,6 +12,7 @@ export function TypedWizardBlock() {
 
 	return (
 		<Stepper.Root
+			aria-label="Sign up"
 			linear
 			className="w-full max-w-md rounded-xl border bg-background p-6 shadow-sm"
 		>

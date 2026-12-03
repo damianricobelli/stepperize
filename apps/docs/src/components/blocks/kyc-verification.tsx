@@ -79,6 +79,7 @@ function toErrors(
 export function KycVerificationBlock() {
 	return (
 		<Stepper.Root
+			aria-label="Identity verification"
 			linear
 			className="w-full max-w-lg rounded-xl border bg-background p-6 shadow-sm"
 			// `next()` on the last step finishes the flow, once: return the request

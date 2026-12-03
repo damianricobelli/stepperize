@@ -39,6 +39,7 @@ const PLANS: Record<string, { name: string; blurb: string }> = {
 export function DecisionTreeBlock() {
 	return (
 		<Stepper.Root
+			aria-label="Find the right plan"
 			linear
 			next={{
 				// The answer to "use" is the id of the follow-up step.

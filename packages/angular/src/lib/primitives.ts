@@ -25,8 +25,10 @@ import { type StepperRef, ɵSTEPPER_CONTEXT, type ɵStepperContext } from "@step
 import { fail, type Step, warn } from "@stepperize/core";
 import {
 	type Attrs,
+	checkRoot,
 	closestComposed,
 	contentAttrs,
+	descriptionAttrs,
 	focusInside,
 	type ItemValue,
 	indicatorAttrs,
@@ -34,8 +36,10 @@ import {
 	itemAttrs,
 	itemBits,
 	itemValue,
+	joinIds,
 	listAttrs,
 	liveRegion,
+	type Messages,
 	navAttrs,
 	navBits,
 	navIdle,
@@ -44,6 +48,7 @@ import {
 	reportError,
 	rootAttrs,
 	statusBits,
+	statuses,
 	stepChanged,
 	triggerAttrs,
 	type Ui,
@@ -155,7 +160,13 @@ class StepperIds {
 	}
 }
 
-const sameUi = (a: Ui, b: Ui) => a.id === b.id && a.orientation === b.orientation && a.tabs === b.tabs;
+const sameUi = (a: Ui, b: Ui) =>
+	a.id === b.id &&
+	a.orientation === b.orientation &&
+	a.tabs === b.tabs &&
+	a.triggers === b.triggers &&
+	a.label === b.label &&
+	a.labelledby === b.labelledby;
 
 /**
  * What a root shares with the primitives inside it. Provided by `stepperRoot` and not exported, so none
@@ -169,6 +180,9 @@ class Scope {
 	/** Set by the root before anything reads it. */
 	stepper!: Signal<AnyStepper>;
 	orientation!: Signal<Orientation>;
+	/** The root's name, which a tablist repeats. */
+	label!: Signal<string | undefined>;
+	labelledby!: Signal<string | undefined>;
 
 	readonly view = computed(() => this.stepper()());
 	readonly steps = computed(() => this.stepper().steps);
@@ -177,14 +191,25 @@ class Scope {
 	readonly #linear = computed(() => this.view().isLinear);
 	/** Tabs need triggers: each one counts itself in while it exists. */
 	readonly #triggers = signal(0);
+	/**
+	 * The items that hold a Description, once per Description. Registered while the Description is created,
+	 * so the server knows as well, and hydration changes nothing.
+	 */
+	readonly #described = signal<readonly Signal<ItemValue>[]>([]);
 	/** Triggers rendered by the server in a block that is not hydrated yet: they count too. */
 	readonly #dehydrated = signal(false);
 	readonly ui = computed<Ui>(
-		() => ({
-			id: this.id,
-			orientation: this.orientation(),
-			tabs: !this.#linear() && (this.#triggers() > 0 || this.#dehydrated()),
-		}),
+		() => {
+			const triggers = this.#triggers() > 0 || this.#dehydrated();
+			return {
+				id: this.id,
+				orientation: this.orientation(),
+				tabs: !this.#linear() && triggers,
+				triggers,
+				label: this.label() || undefined,
+				labelledby: this.labelledby() || undefined,
+			};
+		},
 		{ equal: sameUi },
 	);
 	readonly tabs = computed(() => this.ui().tabs);
@@ -216,6 +241,22 @@ class Scope {
 	countTrigger(destroyRef: DestroyRef) {
 		untracked(() => this.#triggers.update((count) => count + 1));
 		destroyRef.onDestroy(() => this.#triggers.update((count) => count - 1));
+	}
+
+	/** Counts a Description in the item `item` until `destroyRef` is destroyed. */
+	countDescription(item: Signal<ItemValue>, destroyRef: DestroyRef) {
+		untracked(() => this.#described.update((items) => [...items, item]));
+		destroyRef.onDestroy(() =>
+			this.#described.update((items) => {
+				const index = items.indexOf(item);
+				return index === -1 ? items : items.filter((_, at) => at !== index);
+			}),
+		);
+	}
+
+	/** Whether a Description of step `id` is on the page: only then does its trigger point at it. */
+	described(id: string) {
+		return this.#described().some((item) => item().step.id === id);
 	}
 
 	index(id: string) {
@@ -261,6 +302,7 @@ function rootContext(): ɵStepperContext {
 		"[attr.data-finished]": 'attrs()["data-finished"]',
 		"[attr.role]": "attrs().role",
 		"[attr.aria-label]": 'attrs()["aria-label"]',
+		"[attr.aria-labelledby]": "labelledby() || null",
 		"[attr.aria-busy]": 'attrs()["aria-busy"]',
 	},
 })
@@ -270,8 +312,15 @@ export class StepperRoot {
 		transform: (source) => source as unknown as AnyStepper,
 	});
 	readonly orientation = input<Orientation>("horizontal");
-	/** The name read by assistive technology. Defaults to "Stepper". */
+	/** The name read by assistive technology. Defaults to "Stepper". A tablist inside repeats it. */
 	readonly label = input<string | undefined>(undefined, { alias: "aria-label" });
+	/** The id of the element that names the stepper, instead of `aria-label`. A tablist inside repeats it. */
+	readonly labelledby = input<string | undefined>(undefined, { alias: "aria-labelledby" });
+	/**
+	 * What a step's status is called for screen readers: each trigger is described as "Completed",
+	 * "Not completed" or "Has errors". Pass them in your page's language.
+	 */
+	readonly messages = input<Partial<Messages> | undefined>(undefined);
 
 	readonly #scope = inject(Scope);
 	readonly #own = authored(ROOT);
@@ -286,9 +335,12 @@ export class StepperRoot {
 		const scope = this.#scope;
 		scope.stepper = this.stepperRoot;
 		scope.orientation = this.orientation;
+		scope.label = this.label;
+		scope.labelledby = this.labelledby;
 		const element = scope.element;
 		const index = computed(() => scope.view().index);
 		let region: HTMLElement | undefined;
+		const texts: HTMLElement[] = [];
 		let previous: { stepper: AnyStepper; index: number } | undefined;
 		let inside = false;
 		// Effects run before the view is checked: was focus in this stepper before the DOM changes?
@@ -315,7 +367,28 @@ export class StepperRoot {
 				element.append(region);
 			},
 		});
-		inject(DestroyRef).onDestroy(() => region?.remove());
+		// What each trigger's `aria-describedby` points at, added like the live region: hidden, so only read
+		// through it. Kept in the page's language as `messages` changes.
+		afterRenderEffect({
+			write: () => {
+				statuses(untracked(scope.ui), this.messages()).forEach(({ id, text }, index) => {
+					let span = texts[index];
+					if (!span) {
+						span = element.ownerDocument.createElement("span");
+						span.id = id;
+						span.hidden = true;
+						element.append(span);
+						texts.push(span);
+					}
+					span.textContent = text;
+				});
+			},
+		});
+		if (dev()) afterNextRender({ read: () => checkRoot(element) });
+		inject(DestroyRef).onDestroy(() => {
+			region?.remove();
+			for (const text of texts) text.remove();
+		});
 	}
 }
 const ROOT = [
@@ -328,7 +401,10 @@ const ROOT = [
 	"aria-busy",
 ] as const;
 
-/** The list of steps: a tablist when the flow is not linear and has triggers. Handles arrow keys. */
+/**
+ * The list of steps: a tablist when the flow is not linear and has triggers, named after the root. Arrow
+ * keys move focus between its tabs; Enter and Space choose one.
+ */
 @Directive({
 	selector: "[stepperList]",
 	host: {
@@ -336,6 +412,8 @@ const ROOT = [
 		"[attr.data-orientation]": 'attrs()["data-orientation"]',
 		"[attr.role]": "attrs().role",
 		"[attr.aria-orientation]": 'attrs()["aria-orientation"]',
+		"[attr.aria-label]": 'attrs()["aria-label"]',
+		"[attr.aria-labelledby]": 'attrs()["aria-labelledby"]',
 		"(keydown)": "onKeydown($event)",
 	},
 })
@@ -347,7 +425,14 @@ export class StepperList {
 	readonly #element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 	readonly #own = authored(LIST);
 	readonly #orientation = computed(() => this.orientation() ?? this.#scope.orientation());
-	protected readonly attrs = computed(() => bound(listAttrs(this.#scope.ui(), this.#orientation()), this.#own));
+	protected readonly attrs = computed(() => {
+		const attrs = listAttrs(this.#scope.ui(), this.#orientation());
+		// Named by you: neither of the root's names.
+		if (this.#own?.["aria-label"] !== undefined || this.#own?.["aria-labelledby"] !== undefined) {
+			attrs["aria-label"] = attrs["aria-labelledby"] = undefined;
+		}
+		return bound(attrs, this.#own);
+	});
 
 	protected onKeydown(event: KeyboardEvent) {
 		afterListeners(event, () =>
@@ -355,7 +440,14 @@ export class StepperList {
 		);
 	}
 }
-const LIST = ["data-component", "data-orientation", "role", "aria-orientation"] as const;
+const LIST = [
+	"data-component",
+	"data-orientation",
+	"role",
+	"aria-orientation",
+	"aria-label",
+	"aria-labelledby",
+] as const;
 
 /**
  * One step. Bind its id, or the step itself; everything inside knows which
@@ -374,11 +466,15 @@ const LIST = ["data-component", "data-orientation", "role", "aria-orientation"] 
 		"[attr.data-invalid]": 'attrs()["data-invalid"]',
 		"[attr.data-disabled]": 'attrs()["data-disabled"]',
 		"[attr.role]": "attrs().role",
+		"[attr.aria-current]": 'attrs()["aria-current"]',
+		"[attr.aria-describedby]": 'attrs()["aria-describedby"]',
 	},
 })
 export class StepperItem<I extends StepId | Step = StepId> {
 	/** A step id, or a step of the stepper's `steps`. */
 	readonly stepperItem: InputSignal<I> = input.required<I>();
+	/** Yours: without triggers, the item adds its step's status after it. */
+	readonly describedby = input<string | undefined>(undefined, { alias: "aria-describedby" });
 
 	readonly #scope = useScope();
 	readonly #list = inject(StepperList, { optional: true });
@@ -395,11 +491,22 @@ export class StepperItem<I extends StepId | Step = StepId> {
 	readonly value: Signal<ItemValue<readonly StepFor<I>[]>> = computed(() =>
 		this.#id() === undefined ? UNSET : this.#value(),
 	) as Signal<ItemValue<readonly StepFor<I>[]>>;
-	protected readonly attrs = computed(() =>
-		bound(itemAttrs(this.value(), !!this.#list && this.#scope.tabs()), this.#own),
-	);
+	protected readonly attrs = computed(() => {
+		const attrs = itemAttrs(this.value(), !!this.#list && this.#scope.tabs(), this.#scope.ui());
+		// Without triggers the items show the progress: yours first, then the step's status.
+		attrs["aria-describedby"] = joinIds(this.describedby(), attrs["aria-describedby"] as string | undefined);
+		return bound(attrs, this.#own);
+	});
 }
-const ITEM = ["data-component", "data-step", "data-state", "data-invalid", "data-disabled", "role"] as const;
+const ITEM = [
+	"data-component",
+	"data-step",
+	"data-state",
+	"data-invalid",
+	"data-disabled",
+	"role",
+	"aria-current",
+] as const;
 
 /** The step of a part: its own id, or the item it is in. Shares the item's value when it can. */
 function useValue(scope: Scope, own: Signal<string | undefined>, part: string): Signal<ItemValue> {
@@ -436,6 +543,7 @@ function useValue(scope: Scope, own: Signal<string | undefined>, part: string): 
 		"[attr.aria-posinset]": 'attrs()["aria-posinset"]',
 		"[attr.aria-setsize]": 'attrs()["aria-setsize"]',
 		"[attr.aria-current]": 'attrs()["aria-current"]',
+		"[attr.aria-describedby]": 'attrs()["aria-describedby"]',
 		"(click)": "onClick($event)",
 	},
 })
@@ -445,6 +553,8 @@ export class StepperTrigger {
 	readonly stepperTrigger: InputSignal<StepId | "" | undefined> = input<StepId | "">();
 	/** Disable it on top of what the flow decides. */
 	readonly disabled = input(false, { transform: booleanAttribute });
+	/** Yours, read first: the trigger adds its step's `stepperDescription` and status after it. */
+	readonly describedby = input<string | undefined>(undefined, { alias: "aria-describedby" });
 
 	readonly #scope = useScope();
 	readonly #value = useValue(this.#scope, this.stepperTrigger, "stepperTrigger");
@@ -458,9 +568,17 @@ export class StepperTrigger {
 	readonly #total = computed(() => this.#scope.steps().length);
 	protected readonly attrs = computed(() => {
 		const attrs = bound(
-			triggerAttrs(this.#scope.ui(), this.#value(), this.disabled() || this.#blocked(), this.#total()),
+			triggerAttrs(
+				this.#scope.ui(),
+				this.#value(),
+				this.disabled() || this.#blocked(),
+				this.#total(),
+				this.#scope.described(this.#value().step.id),
+			),
 		);
 		if (!DISABLEABLE.has(this.#tag)) attrs.disabled = null;
+		// Yours first, then the step's Description and its status ("Completed", "Not completed", "Has errors").
+		attrs["aria-describedby"] = joinIds(this.describedby(), attrs["aria-describedby"] as string | null) ?? null;
 		// Outside a tablist these are absent, not left over from when it was one.
 		return { ...EMPTY_TAB, ...attrs };
 	});
@@ -539,8 +657,42 @@ export class StepperIndicator {
 const INDICATOR = ["data-component", "data-state", "data-invalid", "aria-hidden"] as const;
 
 /**
+ * The description of a step. Inside a `stepperItem` its trigger is described by it, and inside the
+ * trigger it is hidden as well, so it is read once, as the description, and not again in the name.
+ *
+ * @example
+ * <button stepperTrigger>{{ step.title }} <small stepperDescription>{{ step.description }}</small></button>
+ */
+@Directive({
+	selector: "[stepperDescription]",
+	host: {
+		"[attr.data-component]": 'attrs()["data-component"]',
+		"[attr.id]": "attrs().id",
+		"[attr.aria-hidden]": 'attrs()["aria-hidden"]',
+	},
+})
+export class StepperDescription {
+	readonly #scope = useScope();
+	readonly #item = inject<StepperItem<StepId | Step>>(StepperItem, { optional: true });
+	readonly #inTrigger = !!inject(StepperTrigger, { optional: true });
+	readonly #own = authored(DESCRIPTION);
+	protected readonly attrs = computed(() => {
+		const item = this.#item;
+		// Outside an item no trigger points at it: it is just text.
+		const described = item ? descriptionAttrs(this.#scope.ui(), item.value().step.id, this.#inTrigger) : {};
+		return bound({ "data-component": "stepper-description", ...described }, this.#own);
+	});
+
+	constructor() {
+		// Its step's trigger points at it while it is on the page.
+		if (this.#item) this.#scope.countDescription(this.#item.value, inject(DestroyRef));
+	}
+}
+const DESCRIPTION = ["data-component", "id", "aria-hidden"] as const;
+
+/**
  * The panel of a step. It stays in the page while its step is not current,
- * `hidden` and `display: none`, so what is inside keeps its state. Export it
+ * `hidden`, `inert` and `display: none`, so what is inside keeps its state. Export it
  * to leave the content out instead: `@if (panel.active())`, or `@defer (when
  * panel.active())` to load it with its step.
  *
@@ -560,6 +712,7 @@ const INDICATOR = ["data-component", "data-state", "data-invalid", "aria-hidden"
 		"[attr.aria-label]": 'attrs()["aria-label"]',
 		"[attr.aria-labelledby]": 'attrs()["aria-labelledby"]',
 		"[attr.hidden]": "attrs().hidden",
+		"[attr.inert]": "attrs().inert",
 		"[attr.tabindex]": "attrs().tabindex",
 		// `hidden` alone loses to any `display` rule of yours.
 		"[style.display]": "active() ? null : 'none'",
@@ -586,6 +739,7 @@ const CONTENT = [
 	"aria-label",
 	"aria-labelledby",
 	"hidden",
+	"inert",
 	"tabindex",
 ] as const;
 
@@ -650,7 +804,18 @@ export const STEPPER_PRIMITIVES: [
 	typeof StepperItem,
 	typeof StepperTrigger,
 	typeof StepperIndicator,
+	typeof StepperDescription,
 	typeof StepperContent,
 	typeof StepperPrev,
 	typeof StepperNext,
-] = [StepperRoot, StepperList, StepperItem, StepperTrigger, StepperIndicator, StepperContent, StepperPrev, StepperNext];
+] = [
+	StepperRoot,
+	StepperList,
+	StepperItem,
+	StepperTrigger,
+	StepperIndicator,
+	StepperDescription,
+	StepperContent,
+	StepperPrev,
+	StepperNext,
+];

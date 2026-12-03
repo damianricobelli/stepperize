@@ -208,6 +208,7 @@ export function PreviewFlow({
 			</div>
 
 			<Stepper.Root
+				aria-label="Preview"
 				{...(controlled
 					? {
 							// The flow follows the address bar; a step it cannot be on is corrected in place.

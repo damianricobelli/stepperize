@@ -23,6 +23,7 @@ const AngularDemo = Component({
 	template: `
 		<div
 			[stepperRoot]="stepper"
+			aria-label="Sign up"
 			data-demo="angular"
 			class="not-prose my-4 flex flex-col gap-4 rounded-lg border p-4 text-sm"
 		>
@@ -40,7 +41,7 @@ const AngularDemo = Component({
 							>
 							<span class="flex flex-col">
 								<span class="font-medium">{{ step.title }}</span>
-								<span class="text-xs text-fd-muted-foreground">{{ item.value().step.description }}</span>
+								<span stepperDescription class="text-xs text-fd-muted-foreground">{{ item.value().step.description }}</span>
 							</span>
 						</button>
 					</li>

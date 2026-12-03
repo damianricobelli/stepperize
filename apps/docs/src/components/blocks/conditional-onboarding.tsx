@@ -31,6 +31,7 @@ function pathFor(
 export function ConditionalOnboardingBlock() {
 	return (
 		<Stepper.Root
+			aria-label="Onboarding"
 			linear
 			// A branch receives its own step's data, then the data of every step.
 			next={{
