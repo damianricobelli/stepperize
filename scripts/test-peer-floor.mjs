@@ -3,7 +3,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lowest } from "./lowest-version.mjs";
+import { lowest, npmView } from "./lowest-version.mjs";
 
 // Builds, typechecks and tests a binding against the LOWEST version of each peer
 // dependency its range allows, in a separate install so the workspace is untouched.
@@ -60,9 +60,7 @@ for (const [name, range] of Object.entries(manifest.peerDependencies)) {
 		if (lockstep[name]?.test(dependency)) floors[dependency] = lowest(dependency, `~${version}`);
 	}
 	for (const part of splitInto[name] ?? []) {
-		const dependencies = JSON.parse(
-			execFileSync("npm", ["view", `${name}@${version}`, "dependencies", "--json"], { encoding: "utf8" }),
-		);
+		const dependencies = npmView([`${name}@${version}`, "dependencies"], {});
 		floors[part] = lowest(part, dependencies[part]);
 	}
 }

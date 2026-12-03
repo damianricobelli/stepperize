@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lowest } from "./lowest-version.mjs";
+import { lowest, npmView } from "./lowest-version.mjs";
 
 // Typechecks an app that uses the PUBLISHED declarations of every package (their built
 // `dist`, copied into node_modules) on the oldest TypeScript each one claims, with each
@@ -82,11 +82,7 @@ for (const [name, { dist, types = {}, compiler = {} }] of Object.entries(package
 		dependencies[peer] = version;
 		if (types[peer]) dependencies[types[peer]] = lowest(types[peer], `~${version.split(".").slice(0, 2).join(".")}`);
 		// A framework that needs a newer TypeScript than ours sets the floor for its app.
-		const needs = JSON.parse(
-			execFileSync("npm", ["view", `${compiler[peer] ?? peer}@${version}`, "peerDependencies", "--json"], {
-				encoding: "utf8",
-			}) || "{}",
-		).typescript;
+		const needs = npmView([`${compiler[peer] ?? peer}@${version}`, "peerDependencies"], {}).typescript;
 		if (needs && needs !== "*") {
 			const theirs = lowest("typescript", needs);
 			if (theirs.localeCompare(typescript, undefined, { numeric: true }) > 0) typescript = theirs;
