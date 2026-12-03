@@ -161,6 +161,33 @@ export function createStepper<const S extends readonly Step[]>(steps: S, options
 	}
 
 	/**
+	 * The steps the answers lead through, from the first step along `next`. A
+	 * branch runs on its step's output, so a branching step without one (not
+	 * validated yet, or restored) leaves the rest unknown: `undefined`, and no
+	 * step counts as off the path.
+	 */
+	function path(output: FlowOutput<S>, data: FlowData<S>): Set<I> | undefined {
+		const on = new Set<I>();
+		let at: number | null = 0;
+		while (at !== null && at < steps.length) {
+			const id: I = steps[at].id;
+			// A branch back to an earlier step closes a loop: the whole path has been walked.
+			if (on.has(id)) break;
+			on.add(id);
+			const branch: ((data: never, flow: FlowData<S>) => I | null) | null | undefined = options.next?.[id];
+			if (branch === null) break;
+			if (!branch) {
+				at++;
+				continue;
+			}
+			if (!(id in output)) return undefined;
+			const to: I | null = branch(output[id] as never, data);
+			at = to == null ? null : position(to);
+		}
+		return on;
+	}
+
+	/**
 	 * Every move goes through here: optional validation, the guard, then one commit.
 	 */
 	/**
@@ -254,7 +281,18 @@ export function createStepper<const S extends readonly Step[]>(steps: S, options
 
 			const data = merge();
 			const back = to === null ? -1 : state.history.lastIndexOf(steps[to].id);
-			const all = validate ? { ...state.output, ...outputs, [id]: output } : state.output;
+			let all: FlowOutput<S> = validate ? { ...state.output, ...outputs, [id]: output } : state.output;
+			let complete = validate && !state.complete.includes(id) ? [...state.complete, id] : state.complete;
+			// A new answer can send the flow another way. The steps it no longer leads through stop being
+			// complete and leave the output, so `onFinish` never submits them, but keep their data: going
+			// back that way finds them filled in.
+			const on = validate ? path(all, data) : undefined;
+			if (on && complete.some((done) => !on.has(done))) {
+				complete = complete.filter((done) => on.has(done));
+				const kept: FlowOutput<S> = {};
+				for (const done of complete) if (done in all) kept[done] = all[done];
+				all = kept;
+			}
 			set({
 				index: to ?? from,
 				// Returning to a visited step rewinds the trail. Moving anywhere else extends it,
@@ -266,7 +304,7 @@ export function createStepper<const S extends readonly Step[]>(steps: S, options
 							? state.history
 							: [...state.history, id],
 				data,
-				complete: validate && !state.complete.includes(id) ? [...state.complete, id] : state.complete,
+				complete,
 				output: all,
 				issues: validate ? cleared(id) : state.issues,
 				pending: false,
