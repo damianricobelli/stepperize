@@ -29,10 +29,14 @@ trigger shown later inside an `{#if}` turns them back into tabs.
 
 | Behavior | Detail |
 | --- | --- |
-| Keyboard | In tabs, arrow keys, `Home` and `End` move between steps, and the selected tab is the list's single tab stop. Left and right swap in right-to-left layouts, up and down apply with `orientation="vertical"`. With `Alt`, `Ctrl` or `Meta` held, the keys are left to the browser. A tab you disabled is skipped. In a linear flow the triggers are ordinary buttons in the tab order. |
+| Keyboard | In tabs, arrow keys, `Home` and `End` move focus between steps, and `Enter` or `Space` selects the focused one. This is manual activation, as the APG recommends when showing a panel takes time: moving to a step runs its guard and validation, so the keys never do it on their own, and the user can read every step before choosing. The selected tab is the list's single tab stop. Left and right swap in right-to-left layouts, up and down apply with `orientation="vertical"`. With `Alt`, `Ctrl` or `Meta` held, the keys are left to the browser. A tab you disabled is skipped. In a linear flow the triggers are ordinary buttons in the tab order. |
 | Focus | If focus would be lost after a step change (a field in a panel that unmounted, a button that became disabled, a panel hidden by `forceMount`, a panel still fading out), it moves to the new panel. Focus outside the stepper is never moved. |
 | Announcements | When the step changes while focus stays put, for example on `Next`, a polite live region inside the root announces the new step's `title`. When focus is already on the new step's tab or panel, which reads it anyway, nothing is announced. |
 | Async checks | While a schema, guard or `onFinish` runs, the buttons keep focus: they are `aria-disabled` rather than `disabled`, and the root has `aria-busy`. |
+| Status | Every trigger is described by its step's `Description` and by its status: "Completed", "Not completed" or "Has errors". The current step has `aria-current="step"`, in tabs as well as in a list. The texts are hidden elements inside the root that `aria-describedby` points at; translate them with `messages`. A `Description` inside its trigger is hidden from the name, so it is read once. |
+| Progress without triggers | In a `List` without triggers, each item says it is the current step (`aria-current="step"`) and points at its status, as a trigger would. |
+| Names | A tablist repeats the root's name (its `aria-label`, or the same `aria-labelledby`). A name you give the list wins. |
+| Hidden panels | Panels of other steps that stay mounted are `hidden` and `inert`, so a style that shows them (a leave transition, a class) never makes them focusable. |
 | Valid markup | `Title` and `Description` are `span`s, so they are valid inside the trigger's `button`. `Indicator` has `aria-hidden`. |
 | Ids | Built from `$props.id()`, so `aria-controls` and `aria-labelledby` match between the server and the client, and two steppers on a page never share one. |
 
@@ -52,7 +56,10 @@ trigger shown later inside an `{#if}` turns them back into tabs.
   {/snippet}
   ```
 
-- **A name for the stepper.** The root is a `group` labelled "Stepper". Pass
+- **A name for the stepper.** The root is a `group` labelled "Stepper", a word
+  that says nothing about the flow: development builds report it as
+  [SZ006](/docs/v9/core/errors#sz006), and the tablist repeats whatever name
+  the root has. Pass
   `aria-label` or `aria-labelledby` to describe the flow, and to translate it:
   on `Root` your attribute wins.
 
@@ -61,19 +68,15 @@ trigger shown later inside an `{#if}` turns them back into tabs.
   <Stepper.Root aria-labelledby="checkout-title">…</Stepper.Root>
   ```
 
-- **Completion beyond color.** `data-state` is for styling. Add text for screen
-  readers, in your language, from the item's `children` snippet:
+- **The statuses in your language.** Each trigger is described as
+  "Completed", "Not completed" or "Has errors". Pass your own words to
+  `messages`:
 
   ```svelte
-  <Stepper.Item>
-    {#snippet children(item)}
-      <Stepper.Trigger>
-        <Stepper.Indicator />
-        <Stepper.Title />
-        {#if item.state === "complete"}<span class="sr-only">(completed)</span>{/if}
-      </Stepper.Trigger>
-    {/snippet}
-  </Stepper.Item>
+  <Stepper.Root
+    aria-label="Registro"
+    messages={{ complete: "Completado", pending: "Sin completar", invalid: "Con errores" }}
+  >
   ```
 
 - **A string `title` on every step.** Announcements and the names of panels

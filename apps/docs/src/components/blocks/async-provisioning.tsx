@@ -34,6 +34,7 @@ export function AsyncProvisioningBlock() {
 
 	return (
 		<Stepper.Root
+			aria-label="Provisioning"
 			linear
 			className="w-full max-w-sm rounded-xl border bg-background p-6 shadow-sm"
 			guard={async ({ from, direction }) => {

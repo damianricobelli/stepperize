@@ -43,10 +43,14 @@ or panel that cannot reach the root's ids is reported in development as
 
 | Behavior | Detail |
 | --- | --- |
-| Keyboard | In tabs, arrow keys, `Home` and `End` move between steps, and the selected tab is the list's single tab stop. Left and right swap in right-to-left layouts, up and down apply with `root({ orientation: "vertical" })`. With `Alt`, `Ctrl` or `Meta` held, the keys are left to the browser. A tab you disabled is skipped. The keys work for a list in a child component's shadow root too. |
+| Keyboard | In tabs, arrow keys, `Home` and `End` move focus between steps, and `Enter` or `Space` selects the focused one. This is manual activation, as the APG recommends when showing a panel takes time: moving to a step runs its guard and validation, so the keys never do it on their own, and the user can read every step before choosing. The selected tab is the list's single tab stop. Left and right swap in right-to-left layouts, up and down apply with `root({ orientation: "vertical" })`. With `Alt`, `Ctrl` or `Meta` held, the keys are left to the browser. A tab you disabled is skipped. The keys work for a list in a child component's shadow root too. |
 | Focus | If focus would be lost after a step change (a field in a panel that was hidden or removed, a button that became disabled), it moves to the new panel, in the shadow root the stepper renders in. Focus outside the stepper is never moved. |
 | Announcements | When the step changes while focus stays put, for example on Continue, a polite live region that `root()` appends to its element announces the new step's `title`. When focus is already on the new step's tab or panel, which reads it anyway, nothing is announced. Once the flow finishes, the region is emptied. |
 | Async checks | While a schema, guard or `onFinish` runs, the buttons keep focus: they are `aria-disabled` rather than `disabled`, and the root has `aria-busy`. |
+| Status | Every trigger is described by its step's `Description` and by its status: "Completed", "Not completed" or "Has errors". The current step has `aria-current="step"`, in tabs as well as in a list. The texts are hidden elements inside the root that `aria-describedby` points at; translate them with `messages`. A `Description` inside its trigger is hidden from the name, so it is read once. |
+| Progress without triggers | In a `List` without triggers, each item says it is the current step (`aria-current="step"`) and points at its status, as a trigger would. |
+| Names | A tablist repeats the root's name (its `aria-label`, or the same `aria-labelledby`). A name you give the list wins. |
+| Hidden panels | Panels of other steps that stay mounted are `hidden` and `inert`, so a style that shows them (a leave transition, a class) never makes them focusable. |
 | Decorative marks | `indicator(id)` sets `aria-hidden`. |
 | Buttons | A `<button>` part gets `type="button"` unless you wrote a `type`, so it never submits a form by accident. |
 
@@ -68,7 +72,10 @@ or panel that cannot reach the root's ids is reported in development as
   )}
   ```
 
-- **A name for the stepper.** The root is a `group` labelled "Stepper". Write
+- **A name for the stepper.** The root is a `group` labelled "Stepper", a word
+  that says nothing about the flow: development builds report it as
+  [SZ006](/docs/v9/core/errors#sz006), and the tablist repeats whatever name
+  the root has. Write
   `aria-label` or `aria-labelledby` on the root's element to describe the
   flow, and to translate it: on the root, yours replaces the stepper's.
 
@@ -81,21 +88,16 @@ or panel that cannot reach the root's ids is reported in development as
 
   The heading has to be in the same shadow root as the root's element.
 
-- **Completion beyond color.** `data-state` is for styling. Add text for screen
-  readers, in your language, from `s.at(id)`:
+- **The statuses in your language.** Each trigger is described as
+  "Completed", "Not completed" or "Has errors". Pass your own words to
+  `messages`:
 
   ```ts
-  html`
-    <button ${s.trigger(step.id)}>
-      <span ${s.indicator(step.id)}></span>
-      ${step.title}
-      ${s.at(step.id).state === "complete" ? html`<span class="sr-only">(completed)</span>` : nothing}
-    </button>
-  `;
+  html`<div
+    ${s.root({ messages: { complete: "Completado", pending: "Sin completar", invalid: "Con errores" } })}
+    aria-label="Registro"
+  >…</div>`;
   ```
-
-  `.sr-only` has to be defined in your `static styles`: a utility class from
-  the page does not reach a shadow root.
 
 - **A string `title` on every step.** Announcements and the names of panels
   without triggers come from it. A step without one is not announced.

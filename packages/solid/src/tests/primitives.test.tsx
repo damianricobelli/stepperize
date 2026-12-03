@@ -4,16 +4,20 @@ import { hydrate } from "solid-js/web";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { commands, page as screen, userEvent } from "vitest/browser";
 import { defineStepper } from "../index";
-import { type Api, Fancy, Full, flow, groups, page, Stepper, steps } from "./fixtures";
+import { type Api, described, Fancy, Full, flow, groups, page, Stepper, steps } from "./fixtures";
 import { cleanup, render, settle } from "./render";
 
 declare module "vitest/browser" {
 	interface BrowserCommands {
-		renderOnServer: (name: "page" | "groups") => Promise<{ html: string; script: string }>;
+		renderOnServer: (name: Fixture) => Promise<{ html: string; script: string }>;
 	}
 }
 
 afterEach(cleanup);
+
+/** The fixtures rendered on the server for the hydration tests. */
+type Fixture = "page" | "groups" | "described";
+const fixtures = { page, groups, described };
 
 async function violations(node: Element) {
 	// `region` is about page landmarks, not a component rendered in isolation.
@@ -343,10 +347,15 @@ describe("navigation", () => {
 		screen.getByRole("tab", { name: /First/ }).element().focus();
 		await userEvent.keyboard("{ArrowLeft}");
 		const second = screen.getByRole("tab", { name: /Second/ }).element();
+		// Manual activation: the keys move focus, Enter (or Space) picks the step.
+		expect(document.activeElement).toBe(second);
+		expect(second.getAttribute("aria-selected")).toBe("false");
+		await userEvent.keyboard("{Enter}");
 		expect(second.getAttribute("aria-selected")).toBe("true");
 		expect(document.activeElement).toBe(second);
 		await userEvent.keyboard("{End}");
 		expect(document.activeElement).toBe(screen.getByRole("tab", { name: /Third/ }).element());
+		expect(second.getAttribute("aria-selected")).toBe("true");
 	});
 
 	it("a vertical list moves with up and down, not left and right", async () => {
@@ -357,9 +366,266 @@ describe("navigation", () => {
 		await userEvent.keyboard("{ArrowRight}");
 		expect(document.activeElement).toBe(tab(/First/));
 		await userEvent.keyboard("{ArrowDown}");
-		expect([document.activeElement, tab(/Second/).getAttribute("aria-selected")]).toEqual([tab(/Second/), "true"]);
+		expect([document.activeElement, tab(/Second/).getAttribute("aria-selected")]).toEqual([tab(/Second/), "false"]);
+		await userEvent.keyboard(" ");
+		expect(tab(/Second/).getAttribute("aria-selected")).toBe("true");
 		await userEvent.keyboard("{ArrowUp}");
-		expect(document.activeElement).toBe(tab(/First/));
+		expect([document.activeElement, tab(/First/).getAttribute("aria-selected")]).toEqual([tab(/First/), "false"]);
+	});
+});
+
+describe("what screen readers hear about each step", () => {
+	const tab = (name: RegExp) => screen.getByRole("tab", { name }).element() as HTMLElement;
+	const describedBy = (element: Element) =>
+		(element.getAttribute("aria-describedby") ?? "")
+			.split(" ")
+			.map((id) => document.getElementById(id)?.textContent?.trim())
+			.filter(Boolean);
+
+	it("describes each trigger with its Description and its status, read once", async () => {
+		const { container } = render(() => <Full aria-label="Sign up" />);
+		expect([tab(/First/).getAttribute("aria-current"), describedBy(tab(/First/))]).toEqual(["step", ["Start here"]]);
+		expect(describedBy(tab(/Second/))).toEqual(["Then this", "Not completed"]);
+		await userEvent.click(next());
+		expect(describedBy(tab(/First/))).toEqual(["Start here", "Completed"]);
+		expect(tab(/First/).hasAttribute("aria-current")).toBe(false);
+		expect(tab(/Second/).getAttribute("aria-current")).toBe("step");
+		// The Description is hidden inside its trigger: the name is the title alone.
+		expect(screen.getByRole("tab", { name: "First" }).element()).toBe(tab(/First/));
+		// One set of status texts per Root, next to the live region.
+		const root = must(container.querySelector('[data-component="stepper"]'));
+		expect(root.querySelectorAll(":scope > span[hidden][id]").length).toBe(3);
+		expect(await violations(container)).toEqual([]);
+	});
+
+	it("keeps the author's aria-describedby first", async () => {
+		const [hint, setHint] = createSignal("hint");
+		render(() => (
+			<Stepper.Root aria-label="Sign up">
+				<Stepper.List>
+					{(_step) => (
+						<Stepper.Item>
+							<Stepper.Trigger aria-describedby={hint()}>
+								<Stepper.Title />
+							</Stepper.Trigger>
+						</Stepper.Item>
+					)}
+				</Stepper.List>
+			</Stepper.Root>
+		));
+		const ids = () =>
+			tab(/Second/)
+				.getAttribute("aria-describedby")
+				?.split(" ") ?? [];
+		// Yours, then the status: this step has no Description to point at.
+		expect(ids()[0]).toBe("hint");
+		expect(ids()).toHaveLength(2);
+		// Yours follows its signal; the primitive's ids stay.
+		setHint("other");
+		expect(ids()[0]).toBe("other");
+		expect(ids()).toHaveLength(2);
+	});
+
+	it("points a trigger only at a Description that is on the page", async () => {
+		const { container } = render(() => (
+			<Stepper.Root aria-label="Sign up">
+				<Stepper.List>
+					{(_step) => (
+						<Stepper.Item>
+							<Stepper.Trigger>
+								<Stepper.Title />
+							</Stepper.Trigger>
+						</Stepper.Item>
+					)}
+				</Stepper.List>
+				<For each={steps}>{(step) => <Stepper.Content step={step.id}>{step.title} panel</Stepper.Content>}</For>
+			</Stepper.Root>
+		));
+		// The current step has no status and no Description: nothing to describe it with.
+		expect(tab(/First/).hasAttribute("aria-describedby")).toBe(false);
+		expect(
+			tab(/Second/)
+				.getAttribute("aria-describedby")
+				?.split(" "),
+		).toHaveLength(1);
+		expect(describedBy(tab(/Second/))).toEqual(["Not completed"]);
+		expect(await violations(container)).toEqual([]);
+	});
+
+	it("follows a Description that comes and goes, inside the trigger or next to it", async () => {
+		const [inside, setInside] = createSignal(false);
+		render(() => (
+			<Stepper.Root aria-label="Sign up">
+				<Stepper.List>
+					{(step) => (
+						<Stepper.Item>
+							<Stepper.Trigger>
+								<Stepper.Title />
+								<Show when={inside()}>
+									<Stepper.Description />
+								</Show>
+							</Stepper.Trigger>
+							<Show when={step.id === "second"}>
+								<Stepper.Description />
+							</Show>
+						</Stepper.Item>
+					)}
+				</Stepper.List>
+			</Stepper.Root>
+		));
+		expect(describedBy(tab(/First/))).toEqual([]);
+		expect(describedBy(tab(/Second/))).toEqual(["Then this", "Not completed"]);
+		setInside(true);
+		expect(describedBy(tab(/First/))).toEqual(["Start here"]);
+		setInside(false);
+		expect(tab(/First/).hasAttribute("aria-describedby")).toBe(false);
+	});
+
+	it("says which step failed validation", async () => {
+		const schema = {
+			"~standard": {
+				version: 1 as const,
+				vendor: "test",
+				validate: () => ({ issues: [{ message: "Required" }] }),
+			},
+		};
+		const strict = defineStepper([{ ...steps[0], schema }, steps[1]]);
+		render(() => (
+			<strict.Stepper.Root aria-label="Sign up">
+				<strict.Stepper.List>
+					{(_step) => (
+						<strict.Stepper.Item>
+							<strict.Stepper.Trigger>
+								<strict.Stepper.Title />
+							</strict.Stepper.Trigger>
+						</strict.Stepper.Item>
+					)}
+				</strict.Stepper.List>
+				<strict.Stepper.Next>Continue</strict.Stepper.Next>
+			</strict.Stepper.Root>
+		));
+		await userEvent.click(next());
+		expect(describedBy(tab(/First/))).toEqual(["Has errors"]);
+	});
+
+	it("speaks the page's language and names the tablist after the root", async () => {
+		const [messages, setMessages] = createSignal({ complete: "Completado", pending: "Sin completar" });
+		const { container } = render(() => <Full aria-label="Registro" messages={messages()} />);
+		expect(describedBy(tab(/Second/))).toEqual(["Then this", "Sin completar"]);
+		await userEvent.click(next());
+		expect(describedBy(tab(/First/))).toEqual(["Start here", "Completado"]);
+		expect(screen.getByRole("tablist", { name: "Registro" }).element().tagName).toBe("OL");
+		// The texts follow the prop without rendering the Root's content again, and it never reaches the DOM.
+		const first = tab(/First/);
+		setMessages({ complete: "Hecho", pending: "Pendiente" });
+		expect(describedBy(tab(/First/))).toEqual(["Start here", "Hecho"]);
+		expect(tab(/First/)).toBe(first);
+		expect(container.querySelector("[messages]")).toBeNull();
+	});
+
+	it("names the tablist by reference when the root is named by reference", () => {
+		render(() => (
+			<>
+				<h2 id="checkout-heading">Checkout</h2>
+				<Full aria-labelledby="checkout-heading" />
+			</>
+		));
+		const list = screen.getByRole("tablist", { name: "Checkout" }).element();
+		expect([list.getAttribute("aria-labelledby"), list.hasAttribute("aria-label")]).toEqual([
+			"checkout-heading",
+			false,
+		]);
+	});
+
+	it("a name passed to the List wins over the Root's", () => {
+		render(() => (
+			<Stepper.Root aria-label="Sign up">
+				<Stepper.List aria-label="Steps">
+					{(_step) => (
+						<Stepper.Item>
+							<Stepper.Trigger>
+								<Stepper.Title />
+							</Stepper.Trigger>
+						</Stepper.Item>
+					)}
+				</Stepper.List>
+			</Stepper.Root>
+		));
+		expect(screen.getByRole("tablist", { name: "Steps" }).element().tagName).toBe("OL");
+	});
+
+	it("a name passed to the List wins over a Root named by reference", () => {
+		render(() => (
+			<>
+				<h2 id="solid-checkout-heading">Checkout</h2>
+				<Stepper.Root aria-labelledby="solid-checkout-heading">
+					<Stepper.List aria-label="Checkout steps">
+						{(_step) => (
+							<Stepper.Item>
+								<Stepper.Trigger>
+									<Stepper.Title />
+								</Stepper.Trigger>
+							</Stepper.Item>
+						)}
+					</Stepper.List>
+				</Stepper.Root>
+			</>
+		));
+		const list = screen.getByRole("tablist", { name: "Checkout steps" }).element();
+		expect(list.hasAttribute("aria-labelledby")).toBe(false);
+	});
+
+	it("a list without triggers shows the progress: the current item and each item's status", async () => {
+		const { container } = render(() => (
+			<Stepper.Root aria-label="Checkout">
+				<Stepper.List>
+					{(_step) => (
+						<Stepper.Item aria-describedby="mine">
+							<Stepper.Indicator />
+							<Stepper.Title />
+						</Stepper.Item>
+					)}
+				</Stepper.List>
+				<Stepper.Next>Continue</Stepper.Next>
+			</Stepper.Root>
+		));
+		await settle();
+		const items = Array.from(container.querySelectorAll("li"));
+		expect(items.map((item) => item.getAttribute("aria-current"))).toEqual(["step", null, null]);
+		expect(items[1].getAttribute("aria-describedby")?.split(" ")[0]).toBe("mine");
+		expect(describedBy(items[1])).toEqual(["Not completed"]);
+		await userEvent.click(next());
+		expect(items.map((item) => item.getAttribute("aria-current"))).toEqual([null, "step", null]);
+		expect(describedBy(items[0])).toEqual(["Completed"]);
+		expect(await violations(container)).toEqual([]);
+	});
+
+	it("inactive panels kept mounted are inert as well as hidden", async () => {
+		const { container } = render(() => (
+			<Stepper.Root aria-label="Sign up">
+				<For each={steps}>
+					{(step) => (
+						<Stepper.Content step={step.id} forceMount>
+							<input aria-label={step.title} />
+						</Stepper.Content>
+					)}
+				</For>
+				<Stepper.Next>Continue</Stepper.Next>
+			</Stepper.Root>
+		));
+		const panels = Array.from(container.querySelectorAll('[data-component="stepper-content"]'));
+		// A boolean attribute: `inert=""`, never `inert="true"`.
+		expect(panels.map((panel) => panel.getAttribute("inert"))).toEqual([null, "", ""]);
+		await userEvent.click(next());
+		expect(panels.map((panel) => panel.getAttribute("inert"))).toEqual(["", null, ""]);
+	});
+
+	it("does not warn in development about a root with a name of its own", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		render(() => <Full aria-label="Sign up" />);
+		await settle();
+		expect(warn.mock.calls.some(([message]) => String(message).includes("SZ006"))).toBe(false);
+		warn.mockRestore();
 	});
 });
 
@@ -718,7 +984,7 @@ describe("development diagnostics", () => {
 
 describe("hydration", () => {
 	/** Put a fixture's server HTML in the document, as a SolidStart page would arrive. */
-	async function serve(name: "page" | "groups") {
+	async function serve(name: Fixture) {
 		const server = await commands.renderOnServer(name);
 		const container = document.createElement("div");
 		container.innerHTML = server.html;
@@ -742,7 +1008,7 @@ describe("hydration", () => {
 			container,
 			attributes,
 			hydrate: async () => {
-				const dispose = hydrate(name === "page" ? page : groups, container);
+				const dispose = hydrate(fixtures[name], container);
 				await settle();
 				expect(warnings).not.toHaveBeenCalled();
 				expect(errors).not.toHaveBeenCalled();
@@ -782,8 +1048,13 @@ describe("hydration", () => {
 		const { container, hydrate } = await serve("page");
 		const extras = () => must(container.querySelector('[data-testid="extras"]'));
 		const panels = () => Array.from(extras().querySelectorAll<HTMLElement>("section"), (panel) => panel.hidden);
-		// Every panel is in the server HTML, only the current one visible.
+		// Every panel is in the server HTML, only the current one visible; the others are inert, a boolean attribute.
 		expect(panels()).toEqual([false, true, true]);
+		expect(Array.from(extras().querySelectorAll("section"), (panel) => panel.getAttribute("inert"))).toEqual([
+			null,
+			"",
+			"",
+		]);
 		expect(extras().querySelector("output")?.textContent).toBe("First");
 		const links = extras().querySelectorAll("a");
 		expect(Array.from(links, (link) => [link.getAttribute("role"), link.getAttribute("href")])).toEqual([
@@ -811,6 +1082,23 @@ describe("hydration", () => {
 		expect(panel()).toBe(node);
 		expect([panel()?.getAttribute("role"), panel()?.getAttribute("aria-label")]).toEqual(["group", "First"]);
 		expect(container.querySelector("ol")?.hasAttribute("role")).toBe(false);
+		done();
+	});
+
+	it("points a trigger at a Description after it once hydrated, which the server could not know about", async () => {
+		const { container, hydrate } = await serve("described");
+		const ids = () =>
+			Array.from(container.querySelectorAll("button"), (button) => button.getAttribute("aria-describedby"));
+		const description = (step: string) =>
+			container.querySelector(`[data-step="${step}"] > [data-component="stepper-description"]`)?.id;
+		// Each trigger is written before the Description that follows it: only the statuses.
+		expect(ids().map((value) => value?.includes("description-") ?? false)).toEqual([false, false, false]);
+		const done = await hydrate();
+		expect(ids().map((value) => value?.split(" ")[0])).toEqual([
+			description("first"),
+			description("second"),
+			description("third"),
+		]);
 		done();
 	});
 });

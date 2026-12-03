@@ -1,5 +1,5 @@
 import { Component, input, signal } from "@angular/core";
-import { defineStepper, type Options, STEPPER_PRIMITIVES } from "@stepperize/angular";
+import { defineStepper, type Messages, type Options, STEPPER_PRIMITIVES } from "@stepperize/angular";
 
 export const steps = [
 	{ id: "first", title: "First", description: "Start here" },
@@ -26,14 +26,14 @@ export const checked = defineStepper([
 	selector: "sz-full",
 	imports: [STEPPER_PRIMITIVES],
 	template: `
-		<div [stepperRoot]="stepper">
+		<div [stepperRoot]="stepper" [aria-label]="label()" [aria-labelledby]="labelledby()" [messages]="messages()">
 			<ol stepperList>
 				@for (step of stepper.steps; track step.id) {
 					<li [stepperItem]="step.id">
 						<button stepperTrigger>
 							<span stepperIndicator></span>
 							<span>{{ step.title }}</span>
-							<span>{{ step.description }}</span>
+							<span stepperDescription>{{ step.description }}</span>
 						</button>
 					</li>
 				}
@@ -50,6 +50,9 @@ export const checked = defineStepper([
 })
 export class Full {
 	readonly options = input<StepOptions>({});
+	readonly label = input<string | undefined>("Sign up");
+	readonly labelledby = input<string | undefined>(undefined);
+	readonly messages = input<Partial<Messages> | undefined>(undefined);
 	readonly stepper = flow.injectStepper(() => this.options());
 }
 
@@ -164,6 +167,57 @@ export class Pair {
 					<button type="submit" class="mine" stepperNext>Continue</button>
 					<button stepperPrev disabled>Back</button>
 				</section>
+			}
+			@case ("described") {
+				<div [stepperRoot]="stepper" aria-label="Sign up">
+					<ol stepperList>
+						@for (step of stepper.steps; track step.id) {
+							<li [stepperItem]="step.id">
+								<button stepperTrigger aria-describedby="hint">{{ step.title }}</button>
+							</li>
+						}
+					</ol>
+					<p id="hint">Pick any step</p>
+				</div>
+			}
+			@case ("undescribed") {
+				<div [stepperRoot]="stepper" aria-label="Sign up">
+					<ol stepperList>
+						@for (step of stepper.steps; track step.id) {
+							<li [stepperItem]="step.id">
+								<button stepperTrigger>
+									{{ step.title }}
+									@if (show() && step.id === "first") {
+										<span stepperDescription>{{ step.description }}</span>
+									}
+								</button>
+							</li>
+						}
+					</ol>
+					@for (step of stepper.steps; track step.id) {
+						<div [stepperContent]="step.id">{{ step.title }}</div>
+					}
+					<button stepperNext>Continue</button>
+				</div>
+			}
+			@case ("progress") {
+				<div [stepperRoot]="stepper" aria-label="Checkout">
+					<ol stepperList>
+						@for (step of stepper.steps; track step.id) {
+							<li [stepperItem]="step.id"><span stepperIndicator></span>{{ step.title }}</li>
+						}
+					</ol>
+					<button stepperNext>Continue</button>
+				</div>
+			}
+			@case ("named-list") {
+				<div [stepperRoot]="stepper" aria-label="Sign up">
+					<ol stepperList aria-label="Steps">
+						@for (step of stepper.steps; track step.id) {
+							<li [stepperItem]="step.id"><button stepperTrigger>{{ step.title }}</button></li>
+						}
+					</ol>
+				</div>
 			}
 			@case ("nameless") {
 				<div [stepperRoot]="stepper"><div stepperItem="first"><button stepperTrigger></button></div></div>

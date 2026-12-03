@@ -21,6 +21,7 @@ export function TwoFactorBlock() {
 
 	return (
 		<Stepper.Root
+			aria-label="Two-factor setup"
 			linear
 			className="w-full max-w-sm rounded-xl border bg-background p-6 shadow-sm"
 		>

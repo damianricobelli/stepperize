@@ -1,4 +1,5 @@
 import type { Flow, Options, Step, Stepper } from "@stepperize/core";
+import { checkRoot, statuses } from "@stepperize/core/primitives";
 import React from "react";
 import { type Scope, useCommitEffect } from "../definition";
 import { composeRefs, panelId, primitive, type Ui, UiContext } from "./shared";
@@ -82,7 +83,7 @@ export function createRoot<S extends readonly Step[]>(scope: Scope<S>): Componen
 	}
 
 	const Inner = React.forwardRef<HTMLDivElement, InnerProps<S>>(function Inner(
-		{ flow, linear, children, orientation = "horizontal", ...rest },
+		{ flow, linear, children, orientation = "horizontal", messages, ...rest },
 		ref,
 	) {
 		const id = React.useId();
@@ -103,7 +104,25 @@ export function createRoot<S extends readonly Step[]>(scope: Scope<S>): Componen
 			setTriggers(!!root.current?.querySelector(`[data-component="stepper-trigger"][id^="${id}"]`));
 		});
 		const tabs = !linear && triggers;
-		const ui = React.useMemo<Ui>(() => ({ id, orientation, tabs }), [id, orientation, tabs]);
+		// The Root's name, which a tablist repeats.
+		const label = rest["aria-label"];
+		const labelledby = rest["aria-labelledby"];
+		const ui = React.useMemo<Ui>(
+			() => ({ id, orientation, tabs, triggers, label, labelledby }),
+			[id, orientation, tabs, triggers, label, labelledby],
+		);
+		// What each trigger's `aria-describedby` points at: three hidden spans.
+		const hiddenTexts = statuses(ui, messages).map(({ id, text }) => (
+			<span key={id} id={id} hidden>
+				{text}
+			</span>
+		));
+		if (process.env.NODE_ENV !== "production") {
+			// biome-ignore lint/correctness/useHookAtTopLevel: the condition is the same on every render.
+			React.useEffect(() => {
+				if (root.current) checkRoot(root.current);
+			}, []);
+		}
 
 		return (
 			<UiContext.Provider value={ui}>
@@ -121,6 +140,7 @@ export function createRoot<S extends readonly Step[]>(scope: Scope<S>): Componen
 				>
 					{typeof children === "function" ? children(selected as Stepper<S>) : children}
 					<StepChange flow={flow} ui={ui} root={root} />
+					{hiddenTexts}
 				</div>
 			</UiContext.Provider>
 		);

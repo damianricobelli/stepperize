@@ -24,6 +24,7 @@ export function PlanPickerBlock() {
 
 	return (
 		<Stepper.Root
+			aria-label="Choose a plan"
 			linear
 			className="w-full max-w-md rounded-xl border bg-background p-6 shadow-sm"
 		>

@@ -8,15 +8,20 @@
 import { type Code, development, fail, warn } from "./dev";
 import {
 	type Attrs,
+	checkRoot,
 	checkTrigger,
 	contentAttrs,
+	descriptionAttrs,
+	descriptionId,
 	focusInside,
 	indicatorAttrs,
 	itemAttrs,
 	itemBits,
 	itemValue,
+	joinIds,
 	listAttrs,
 	liveRegion,
+	type Messages,
 	navAttrs,
 	navBits,
 	navIdle,
@@ -26,6 +31,8 @@ import {
 	reportError,
 	rootAttrs,
 	statusBits,
+	statuses,
+	statusIds,
 	stepChanged,
 	triggerAttrs,
 	triggerId,
@@ -38,6 +45,8 @@ declare const process: { env: { NODE_ENV?: string } };
 export type BindOptions = {
 	/** Defaults to the root's `data-orientation` attribute, then `"horizontal"`. */
 	orientation?: Orientation;
+	/** What a step's status is called for screen readers, in the page's language. English by default. */
+	messages?: Partial<Messages>;
 };
 
 const ROOT = '[data-component="stepper"]';
@@ -58,6 +67,8 @@ const AUTHORED = ["role", "aria-label", "aria-labelledby", "tabindex"];
  */
 const MARK = "data-stepperize";
 const REGION = "region";
+/** On the hidden status texts the binding adds to the root. */
+const STATUS = "status";
 /** Not an attribute name, so it never collides with one. */
 const TEXT = "#text";
 
@@ -160,10 +171,13 @@ export function bindStepper<S extends readonly Step[]>(
 		}
 		element.removeAttribute(MARK);
 	};
-	/** Live regions a copied binding left behind. */
+	/** Live regions and status texts a copied binding left behind. */
 	const strays = () => {
 		for (const child of Array.from(root.children)) {
-			if (child !== region && child.getAttribute(MARK) === REGION) child.remove();
+			const mark = child.getAttribute(MARK);
+			if ((mark === REGION && child !== region) || (mark === STATUS && !texts.includes(child as HTMLElement))) {
+				child.remove();
+			}
 		}
 	};
 	/**
@@ -199,7 +213,7 @@ export function bindStepper<S extends readonly Step[]>(
 	};
 	const orientation = options.orientation ?? orientationOf(root, "horizontal");
 	// The root's own id keeps ids stable across page loads; otherwise one is made up per binding.
-	const ui: Ui = { id: `${root.id || `sz${++roots}`}-`, orientation, tabs: false };
+	const ui: Ui = { id: `${root.id || `sz${++roots}`}-`, orientation, tabs: false, triggers: false };
 
 	/** Only this stepper's elements: a stepper nested in a panel owns its own parts. */
 	const owned = (target: EventTarget | null, name: string) => {
@@ -232,8 +246,17 @@ export function bindStepper<S extends readonly Step[]>(
 
 	const region = liveRegion(doc);
 	region.setAttribute(MARK, REGION);
+	// What each trigger's `aria-describedby` points at: hidden, so only read through it.
+	const texts = statuses(ui, options.messages).map(({ id, text }) => {
+		const span = doc.createElement("span");
+		span.id = id;
+		span.hidden = true;
+		span.textContent = text;
+		span.setAttribute(MARK, STATUS);
+		return span;
+	});
 	strays();
-	root.append(region);
+	root.append(region, ...texts);
 
 	/** Steps that were unreachable before the running move started: see `triggerAttrs`. */
 	const blocked = new Map<string, boolean>();
@@ -275,7 +298,11 @@ export function bindStepper<S extends readonly Step[]>(
 		const idOf = (element: HTMLElement | undefined, id: string) => element && (original(element, "id") ?? id);
 
 		// A linear flow is not a set of tabs, and neither is a flow without triggers.
-		ui.tabs = !view.isLinear && triggers.size > 0;
+		ui.triggers = triggers.size > 0;
+		ui.tabs = !view.isLinear && ui.triggers;
+		// The root's name, which a tablist repeats.
+		ui.labelledby = original(root, "aria-labelledby") ?? undefined;
+		ui.label = original(root, "aria-label") ?? undefined;
 		const rootView = rootAttrs(orientation, statusBits(view));
 		// Named by the page if it says so; otherwise by the default every binding uses.
 		if (original(root, "aria-labelledby") !== null) rootView["aria-label"] = undefined;
@@ -283,13 +310,29 @@ export function bindStepper<S extends readonly Step[]>(
 		for (const list of all("list")) {
 			const attrs = listAttrs(ui, orientationOf(list, orientation));
 			if ((original(list, "role") ?? attrs.role) !== "tablist") attrs["aria-orientation"] = undefined;
+			// Named by the page: neither of the root's names.
+			if (original(list, "aria-label") !== null || original(list, "aria-labelledby") !== null) {
+				attrs["aria-label"] = attrs["aria-labelledby"] = undefined;
+			}
 			apply(list, attrs, AUTHORED);
 		}
 		const item = (step: S[number]) =>
 			itemValue<S>(step, positions.get(step.id) ?? -1, itemBits(view, step.id as Id<S>));
+		/** Ids the page wrote for its descriptions are kept, so each step points at the description it has. */
+		const descriptions = new Map<string, HTMLElement>();
+		for (const element of all("description")) {
+			const step = element.closest(PART("item")) && stepOf(element, false);
+			if (step && !descriptions.has(step.id)) descriptions.set(step.id, element);
+		}
+		const describedBy = (element: Element, ...ids: (string | undefined)[]) =>
+			joinIds(original(element, "aria-describedby"), ...ids);
 		for (const element of all("item")) {
 			const step = stepOf(element);
-			if (step) apply(element, itemAttrs(item(step), ui.tabs && !!element.closest(PART("list"))), AUTHORED);
+			if (!step) continue;
+			const value = item(step);
+			const attrs = itemAttrs(value, ui.tabs && !!element.closest(PART("list")), ui);
+			attrs["aria-describedby"] = attrs["aria-describedby"] && describedBy(element, statusIds(ui, value));
+			apply(element, attrs, AUTHORED, ["aria-describedby"]);
 		}
 		for (const element of all("trigger")) {
 			const step = stepOf(element);
@@ -298,8 +341,17 @@ export function bindStepper<S extends readonly Step[]>(
 			if (!value.pending) blocked.set(step.id, value.disabled);
 			const attrs = triggerAttrs(ui, value, !!blocked.get(step.id), steps.length);
 			if (ui.tabs) attrs["aria-controls"] = idOf(panels.get(step.id), panelId(ui, step.id));
+			// The page's own description ids first, then the step's description and status.
+			attrs["aria-describedby"] = describedBy(
+				element,
+				idOf(descriptions.get(step.id), descriptionId(ui, step.id)),
+				statusIds(ui, value),
+			);
 			if (element.tagName === "BUTTON") attrs.type = original(element, "type") ?? "button";
-			apply(element, attrs, ["id"]);
+			apply(element, attrs, ["id"], ["aria-describedby"]);
+		}
+		for (const [id, element] of descriptions) {
+			apply(element, descriptionAttrs(ui, id, !!owned(element, "trigger")), ["id", "aria-hidden"]);
 		}
 		for (const element of all("indicator")) {
 			const step = stepOf(element);
@@ -492,6 +544,7 @@ export function bindStepper<S extends readonly Step[]>(
 		root.removeEventListener("click", onClick);
 		root.removeEventListener("keydown", onKeydown);
 		region.remove();
+		for (const text of texts) text.remove();
 		for (const element of [...changed.keys(), ...filled.keys()]) element.removeAttribute(MARK);
 		// Put back what the page had, wherever the binding's value is still there.
 		for (const [element, entries] of changed) {
@@ -515,6 +568,7 @@ export function bindStepper<S extends readonly Step[]>(
 		throw error;
 	}
 	binding = false;
+	checkRoot(root);
 	return unbind;
 }
 

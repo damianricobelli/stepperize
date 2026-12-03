@@ -52,6 +52,7 @@ export function OrderTrackingBlock() {
 
 	return (
 		<Stepper.Root
+			aria-label="Order status"
 			// A snapshot says where the flow is and which steps are already done.
 			snapshot={{ step: "transit", complete: ["placed", "packed"] }}
 			className="w-full max-w-lg rounded-xl border bg-background p-6 shadow-sm"

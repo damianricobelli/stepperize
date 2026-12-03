@@ -11,6 +11,7 @@ const { Stepper } = defineStepper([
 export default function SolidDemo() {
 	return (
 		<Stepper.Root
+			aria-label="Sign up"
 			class="not-prose my-4 flex flex-col gap-4 rounded-lg border p-4 text-sm"
 			data-demo="solid"
 		>

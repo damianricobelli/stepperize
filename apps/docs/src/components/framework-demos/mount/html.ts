@@ -16,7 +16,7 @@ const panel = "rounded-md bg-fd-muted p-3";
 // What a server template would have rendered: `hidden` on the panels and `disabled` on Back
 // avoid a flash before the script runs. Nothing below this string creates markup.
 const html = `
-<div data-component="stepper" data-demo="html" class="not-prose my-4 flex flex-col gap-4 rounded-lg border p-4 text-sm">
+<div data-component="stepper" aria-label="Sign up" data-demo="html" class="not-prose my-4 flex flex-col gap-4 rounded-lg border p-4 text-sm">
 	<ol data-component="stepper-list" class="flex gap-2">
 		${steps
 			.map(

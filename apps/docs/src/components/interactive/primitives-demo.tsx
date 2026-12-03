@@ -49,7 +49,12 @@ export function PrimitivesDemo() {
 			</div>
 
 			{/* `linear` is a mount-time option; remount the root when it changes. */}
-			<Stepper.Root key={String(linear)} linear={linear} className="space-y-4">
+			<Stepper.Root
+				key={String(linear)}
+				aria-label="Sign up"
+				linear={linear}
+				className="space-y-4"
+			>
 				{({ stepper }) => (
 					<div className="grid gap-4 @3xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
 						<div className="space-y-4 rounded-xl border bg-background p-4">

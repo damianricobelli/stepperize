@@ -35,6 +35,7 @@ export function DashboardWizardBlock() {
 
 	return (
 		<Stepper.Root
+			aria-label="Dashboard setup"
 			linear
 			// Per-step validation guard: block forward navigation until the active
 			// step's required field is filled.

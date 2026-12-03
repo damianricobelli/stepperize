@@ -11,7 +11,10 @@ export function SegmentedBlock() {
 	const [saved, setSaved] = useState(false);
 
 	return (
-		<Stepper.Root className="w-full max-w-md rounded-xl border bg-background p-6 shadow-sm">
+		<Stepper.Root
+			aria-label="Setup"
+			className="w-full max-w-md rounded-xl border bg-background p-6 shadow-sm"
+		>
 			{(stepper) => (
 				<>
 					<Stepper.List className="flex gap-1 rounded-lg bg-muted p-1">

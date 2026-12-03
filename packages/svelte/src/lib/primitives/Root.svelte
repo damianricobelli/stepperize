@@ -1,6 +1,16 @@
 <script lang="ts">
 import type { Step } from "@stepperize/core";
-import { focusInside, HIDDEN, rootAttrs, statusBits, stepChanged, type Ui } from "@stepperize/core/primitives";
+import {
+	checkRoot,
+	focusInside,
+	HIDDEN,
+	rootAttrs,
+	statusBits,
+	statuses,
+	stepChanged,
+	type Ui,
+} from "@stepperize/core/primitives";
+import { DEV } from "esm-env";
 import { untrack } from "svelte";
 import { defined, share, useFlow } from "../flow.svelte.js";
 import { useScope } from "../scope.js";
@@ -17,6 +27,7 @@ let {
 	step,
 	onInvalidStep,
 	orientation = "horizontal",
+	messages,
 	ref = $bindable(null),
 	children,
 	...rest
@@ -38,13 +49,24 @@ let mounted = $state(false);
 $effect(() => {
 	mounted = true;
 });
+const hasTriggers = $derived(!mounted || triggers > 0);
 const ui: Ui = {
 	id,
 	get orientation() {
 		return orientation;
 	},
 	get tabs() {
-		return !(linear ?? scope.defaults.linear) && (!mounted || triggers > 0);
+		return !(linear ?? scope.defaults.linear) && hasTriggers;
+	},
+	get triggers() {
+		return hasTriggers;
+	},
+	// The Root's name, which a tablist repeats.
+	get label() {
+		return rest["aria-label"] ?? undefined;
+	},
+	get labelledby() {
+		return rest["aria-labelledby"] ?? undefined;
 	},
 };
 isolate();
@@ -68,6 +90,14 @@ $effect.pre(() => {
 	void index;
 	inside = focusInside(ref);
 });
+if (DEV) {
+	// Once, after the Root mounts: the name it was given.
+	$effect(() => {
+		untrack(() => {
+			if (ref) checkRoot(ref);
+		});
+	});
+}
 $effect(() => {
 	if (index === previous) return;
 	previous = index;
@@ -78,4 +108,8 @@ $effect(() => {
 <div {...rootAttrs(orientation, status)} {...rest} bind:this={ref}>
 	{@render children?.(shared.stepper)}
 	<span bind:this={region} aria-live="polite" style={HIDDEN}></span>
+	<!-- What each trigger's `aria-describedby` points at: a step's status, in the page's language. -->
+	{#each statuses(ui, messages) as status (status.id)}
+		<span id={status.id} hidden>{status.text}</span>
+	{/each}
 </div>

@@ -10,6 +10,7 @@ const { Stepper } = defineStepper([
 export default function ReactDemo() {
 	return (
 		<Stepper.Root
+			aria-label="Sign up"
 			className="not-prose my-4 flex flex-col gap-4 rounded-lg border p-4 text-sm"
 			data-demo="react"
 		>

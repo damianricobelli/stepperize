@@ -13,6 +13,7 @@ export function ProgressBarBlock() {
 
 	return (
 		<Stepper.Root
+			aria-label="Setup"
 			linear
 			className="w-full max-w-md rounded-xl border bg-background p-6 shadow-sm"
 		>

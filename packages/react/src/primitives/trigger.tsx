@@ -3,7 +3,20 @@ import { warn } from "@stepperize/core";
 import { reportError } from "@stepperize/core/primitives";
 import React from "react";
 import type { Scope } from "../definition";
-import { element, panelId, primitive, triggerId, useDevRef, useItem, useUi } from "./shared";
+import {
+	DescribedContext,
+	descriptionId,
+	element,
+	joinIds,
+	panelId,
+	primitive,
+	statusIds,
+	TriggerContext,
+	triggerId,
+	useDevRef,
+	useItem,
+	useUi,
+} from "./shared";
 import type { Component, PrimitiveProps } from "./types";
 
 export function createTrigger<S extends readonly Step[]>(scope: Scope<S>): Component<PrimitiveProps<"button">> {
@@ -15,6 +28,8 @@ export function createTrigger<S extends readonly Step[]>(scope: Scope<S>): Compo
 		const item = useItem<S>();
 		const id = item.step.id as Id<S>;
 		const current = item.state === "current";
+		// Only a Description that is on the page: ids that all lead nowhere are flagged by audits.
+		const described = React.useContext(DescribedContext)?.described ?? false;
 		const ref = useDevRef<HTMLButtonElement>(
 			"Trigger",
 			render,
@@ -50,7 +65,8 @@ export function createTrigger<S extends readonly Step[]>(scope: Scope<S>): Compo
 			type: "button" as const,
 			...rest,
 			ref,
-			children,
+			// A Description in here describes the trigger rather than adding to its name.
+			children: <TriggerContext.Provider value={true}>{children}</TriggerContext.Provider>,
 			id: triggerId(ui, id),
 			"data-component": "stepper-trigger",
 			"data-step": id,
@@ -59,6 +75,10 @@ export function createTrigger<S extends readonly Step[]>(scope: Scope<S>): Compo
 			"data-disabled": disabled || pending ? "" : undefined,
 			disabled,
 			"aria-disabled": disabled || pending || undefined,
+			// In tabs too: `aria-selected` says which panel shows, `aria-current` that it is the step the user is on.
+			"aria-current": current ? ("step" as const) : undefined,
+			// Yours first, then the step's Description and its status ("Completed", "Not completed", "Has errors").
+			"aria-describedby": joinIds(rest["aria-describedby"], described && descriptionId(ui, id), statusIds(ui, item)),
 			...(ui.tabs
 				? {
 						role: "tab" as const,
@@ -69,7 +89,7 @@ export function createTrigger<S extends readonly Step[]>(scope: Scope<S>): Compo
 						"aria-posinset": item.index + 1,
 						"aria-setsize": scope.steps.length,
 					}
-				: { "aria-current": current ? ("step" as const) : undefined }),
+				: {}),
 			onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
 				onClick?.(e);
 				if (!e.defaultPrevented && !pending) flow.goTo(id).catch(reportError);

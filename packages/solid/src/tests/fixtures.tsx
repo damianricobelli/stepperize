@@ -86,15 +86,15 @@ export function Extras() {
 /** A free flow, a linear one resumed mid-way, and the extras: one page for the server and hydration tests. */
 export const page = () => (
 	<>
-		<Full snapshot={{ step: "second", complete: ["first"] }} />
-		<Full linear snapshot={{ step: "second", complete: ["first"] }} />
+		<Full aria-label="Free" snapshot={{ step: "second", complete: ["first"] }} />
+		<Full aria-label="Linear" linear snapshot={{ step: "second", complete: ["first"] }} />
 		<Extras />
 	</>
 );
 
 /** A flow without triggers: the server assumes tabs, the browser switches to groups once mounted. */
 export const groups = () => (
-	<Stepper.Root>
+	<Stepper.Root aria-label="Groups">
 		<Stepper.List>
 			{(_step) => (
 				<Stepper.Item>
@@ -104,5 +104,21 @@ export const groups = () => (
 			)}
 		</Stepper.List>
 		<Stepper.Content step="first">One</Stepper.Content>
+	</Stepper.Root>
+);
+
+/** Descriptions next to their triggers, after them: the server writes each trigger before its Item's Description. */
+export const described = () => (
+	<Stepper.Root aria-label="Described">
+		<Stepper.List>
+			{(_step) => (
+				<Stepper.Item>
+					<Stepper.Trigger>
+						<Stepper.Title />
+					</Stepper.Trigger>
+					<Stepper.Description />
+				</Stepper.Item>
+			)}
+		</Stepper.List>
 	</Stepper.Root>
 );

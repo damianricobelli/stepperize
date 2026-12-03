@@ -1,5 +1,5 @@
 import type { Id, Options, Step, Stepper } from "@stepperize/core";
-import type { ItemValue, Orientation } from "@stepperize/core/primitives";
+import type { ItemValue, Messages, Orientation } from "@stepperize/core/primitives";
 import type { Snippet } from "svelte";
 import type {
 	HTMLAttributes,
@@ -10,7 +10,7 @@ import type {
 	MouseEventHandler,
 } from "svelte/elements";
 
-export type { ItemValue, Orientation };
+export type { ItemValue, Messages, Orientation };
 
 /** A value, or a function that returns it and is read again when the state it uses changes. */
 export type MaybeGetter<T> = T | (() => T);
@@ -67,6 +67,11 @@ export type RootProps<S extends readonly Step[]> = Omit<HTMLAttributes<HTMLDivEl
 		/** The `div`. Use `bind:ref`. */
 		ref?: HTMLDivElement | null;
 		orientation?: Orientation;
+		/**
+		 * What a step's status is called for screen readers: each trigger is described as
+		 * "Completed", "Not completed" or "Has errors". Pass them in your page's language.
+		 */
+		messages?: Partial<Messages>;
 		/** Receives the stepper. Reactive: reading `current` does not follow a change of `data`, and so on. */
 		children?: Snippet<[Stepper<S>]>;
 	};

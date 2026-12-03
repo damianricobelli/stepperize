@@ -1,8 +1,8 @@
 import type { Id, Options, Step, Stepper } from "@stepperize/core";
-import type { ItemValue, Orientation } from "@stepperize/core/primitives";
+import type { ItemValue, Messages, Orientation } from "@stepperize/core/primitives";
 import type { ComponentProps, JSX, ValidComponent } from "solid-js";
 
-export type { ItemValue, Orientation };
+export type { ItemValue, Messages, Orientation };
 
 /** A value, or a function that returns it and is read again when the signals it uses change. */
 export type MaybeAccessor<T> = T | (() => T);
@@ -44,6 +44,11 @@ export type Polymorphic<Default extends ValidComponent, Own = unknown> = <T exte
 export type RootProps<S extends readonly Step[]> = Omit<JSX.HTMLAttributes<HTMLDivElement>, "children" | "onChange"> &
 	Options<S> & {
 		orientation?: Orientation;
+		/**
+		 * What a step's status is called for screen readers: each trigger is described as
+		 * "Completed", "Not completed" or "Has errors". Pass them in your page's language.
+		 */
+		messages?: Partial<Messages>;
 		/** Content, or a function of the reactive stepper. It must declare that parameter. */
 		children?: JSX.Element | ((stepper: Stepper<S>) => JSX.Element);
 	};

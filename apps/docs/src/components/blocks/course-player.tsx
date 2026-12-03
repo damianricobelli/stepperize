@@ -14,6 +14,7 @@ export function CoursePlayerBlock() {
 
 	return (
 		<Stepper.Root
+			aria-label="Course"
 			linear
 			className="w-full max-w-xl rounded-xl border bg-background p-6 shadow-sm"
 		>

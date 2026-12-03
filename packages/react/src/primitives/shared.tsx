@@ -1,26 +1,25 @@
 import { fail, type Step, warn } from "@stepperize/core";
+import type { Ui } from "@stepperize/core/primitives";
 import React from "react";
 import { jsx } from "react/jsx-runtime";
-import type { Component, ItemValue, Orientation, RenderProp } from "./types";
+import type { Component, ItemValue, RenderProp } from "./types";
 
 type AnyRef = React.Ref<any> | undefined;
 
 /** Set by `Stepper.Root`, read by every primitive below it. */
-export type Ui = {
-	/** Prefix that keeps DOM ids unique per Root. */
-	id: string;
-	orientation: Orientation;
-	/**
-	 * Tabs (a tablist with roving focus) or a list of step buttons. A linear flow
-	 * is not a set of tabs, and neither is a flow without triggers.
-	 */
-	tabs: boolean;
-};
+export type { Ui };
 
 export const UiContext = React.createContext<Ui | null>(null);
 export const ItemContext = React.createContext<ItemValue | null>(null);
 /** The step index a `Stepper.List` function is rendering, so its Item needs no `step` prop. */
 export const IndexContext = React.createContext(-1);
+/** `true` inside a `Stepper.Trigger`: a Description there is its description, not part of its name. */
+export const TriggerContext = React.createContext(false);
+/**
+ * Whether the Item has a Description, so its trigger only points at one that exists, and the
+ * function a Description calls to say it is there (it returns the function that takes it back).
+ */
+export const DescribedContext = React.createContext<{ described: boolean; describe: () => () => void } | null>(null);
 
 export const useUi = () =>
 	React.useContext(UiContext) ?? fail("SZ100", "Missing Stepper.Root. Render the primitives inside it.");
@@ -30,8 +29,10 @@ export function useItem<S extends readonly Step[]>(): ItemValue<S> {
 	return (item ?? fail("SZ101", "Missing Stepper.Item. Render this primitive inside a Stepper.Item.")) as ItemValue<S>;
 }
 
-export const triggerId = (ui: Ui, step: string) => `${ui.id}trigger-${step}`;
-export const panelId = (ui: Ui, step: string) => `${ui.id}panel-${step}`;
+export { descriptionId, joinIds, panelId, statusIds, triggerId } from "@stepperize/core/primitives";
+
+/** React 19 renders `inert` as a boolean; React 18 only knows it as an unknown attribute, set from a string. */
+export const INERT: true | "" = Number.parseInt(React.version, 10) >= 19 ? true : "";
 
 /** One callback ref that feeds both refs. Returns the only ref as-is when there is one. */
 export function composeRefs(a: AnyRef, b: AnyRef): AnyRef {

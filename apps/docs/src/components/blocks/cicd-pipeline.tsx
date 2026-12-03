@@ -55,6 +55,7 @@ export function CicdPipelineBlock() {
 
 	return (
 		<Stepper.Root
+			aria-label="Deployment pipeline"
 			orientation="vertical"
 			className="w-full max-w-md rounded-xl border bg-background p-6 shadow-sm"
 		>

@@ -1,14 +1,16 @@
 <script lang="ts">
 import { fail, type Step } from "@stepperize/core";
-import { type ItemValue, itemAttrs, itemBits, itemValue } from "@stepperize/core/primitives";
+import { type ItemValue, itemAttrs, itemBits, itemValue, joinIds } from "@stepperize/core/primitives";
 import { useShared } from "../flow.svelte.js";
 import { useScope } from "../scope.js";
 import type { ChildProps, ItemProps } from "../types.js";
-import { inTablist, setItem, useElement, useIndex } from "./context.svelte.js";
+import { findRoot, inTablist, setDescribed, setItem, useElement, useIndex } from "./context.svelte.js";
 
 let { step: id, ref = $bindable(null), children, child, ...rest }: ItemProps<readonly Step[]> = $props();
 
 const scope = useScope();
+// Not required: under a Provider alone an Item still renders, as it always has.
+const ui = findRoot()?.ui;
 const { view } = useShared(scope);
 const auto = useIndex();
 const attach = useElement<HTMLLIElement>(
@@ -50,7 +52,37 @@ const item: ItemValue = {
 	},
 };
 setItem(item);
-const attrs = $derived({ ...itemAttrs(value, inTablist()), ...rest, ...attach });
+
+// How many Descriptions this Item holds. Assumed until it mounts (server HTML and the usual
+// markup never change), then counted: a trigger points only at a Description on the page.
+let descriptions = $state(0);
+let mounted = $state(false);
+$effect(() => {
+	mounted = true;
+});
+setDescribed({
+	get described() {
+		return !mounted || descriptions > 0;
+	},
+	register: () => {
+		descriptions++;
+		return () => {
+			descriptions--;
+		};
+	},
+});
+const attrs = $derived.by(() => {
+	// Without triggers the Items are a display of the progress: they say which step is
+	// current, and each one points at its status, as a trigger would.
+	const own = itemAttrs(value, inTablist(), ui);
+	return {
+		...own,
+		...rest,
+		// Yours first, then the step's status.
+		"aria-describedby": joinIds(rest["aria-describedby"], own["aria-describedby"] as string | undefined),
+		...attach,
+	};
+});
 </script>
 
 {#if child}

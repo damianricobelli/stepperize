@@ -16,7 +16,7 @@ const finished = ref("");
 </script>
 
 <template>
-	<Stepper.Root v-slot="stepper" class="checkout" @finish="finished = 'done'">
+	<Stepper.Root v-slot="stepper" class="checkout" aria-label="Checkout" @finish="finished = 'done'">
 		<Stepper.Item step="payment" as-child>
 			<header>
 				<Stepper.Title as-child><h2 class="heading" /></Stepper.Title>

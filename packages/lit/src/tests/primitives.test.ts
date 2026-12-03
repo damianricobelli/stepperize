@@ -149,7 +149,8 @@ describe("patterns", () => {
 	it("several steppers on one page get ids of their own", async () => {
 		const [a, b] = [await full(), await full()];
 		const ids = [a, b].flatMap((element) => Array.from(root(element).querySelectorAll("[id]"), (node) => node.id));
-		expect(ids.length).toBe(12);
+		// Per stepper: three tabs, three panels, three descriptions and three status texts.
+		expect(ids.length).toBe(24);
 		expect(new Set(ids).size).toBe(ids.length);
 	});
 });
@@ -230,8 +231,10 @@ describe("navigation", () => {
 			"vertical",
 		]);
 		await userEvent.click(next());
-		screen.getByRole("tab", { name: "First" }).element().focus();
+		const first = screen.getByRole("tab", { name: "First" }).element();
+		first.focus();
 		await userEvent.keyboard("{ArrowDown}");
+		expect(element.shadowRoot?.activeElement).toBe(first);
 		expect(root(element).querySelector("output")?.textContent).toBe("first");
 	});
 
@@ -245,11 +248,136 @@ describe("navigation", () => {
 		await userEvent.keyboard("{ArrowLeft}");
 		await settle(element);
 		const second = screen.getByRole("tab", { name: /Second/ }).element();
+		// Manual activation: the keys move focus, Enter (or Space) picks the step.
+		expect(element.shadowRoot?.activeElement).toBe(second);
+		expect(second.getAttribute("aria-selected")).toBe("false");
+		await userEvent.keyboard("{Enter}");
+		await flush(element);
 		expect(second.getAttribute("aria-selected")).toBe("true");
 		expect(element.shadowRoot?.activeElement).toBe(second);
 		await userEvent.keyboard("{End}");
 		await settle(element);
 		expect(element.shadowRoot?.activeElement).toBe(screen.getByRole("tab", { name: /Third/ }).element());
+		expect(second.getAttribute("aria-selected")).toBe("true");
+	});
+});
+
+describe("what screen readers hear about each step", () => {
+	/** The texts an element's `aria-describedby` points at, in the tree it is in. */
+	const describedBy = (element: Element) =>
+		(element.getAttribute("aria-describedby") ?? "")
+			.split(" ")
+			.map((id) => (element.getRootNode() as ParentNode & NonElementParentNode).getElementById(id)?.textContent?.trim())
+			.filter(Boolean);
+	const tab = (name: RegExp | string) => screen.getByRole("tab", { name }).element() as HTMLElement;
+
+	it("describes each trigger with its description and its status, read once", async () => {
+		const element = await full();
+		expect([tab(/First/).getAttribute("aria-current"), describedBy(tab(/First/))]).toEqual(["step", ["Start here"]]);
+		expect(describedBy(tab(/Second/))).toEqual(["Then this", "Not completed"]);
+		await userEvent.click(next());
+		expect(describedBy(tab(/First/))).toEqual(["Start here", "Completed"]);
+		expect(tab(/First/).hasAttribute("aria-current")).toBe(false);
+		expect(tab(/Second/).getAttribute("aria-current")).toBe("step");
+		// The description is hidden inside its trigger: the name is the title alone.
+		expect(tab("First")).toBe(tab(/First/));
+		// The status texts are in the root, in the shadow root the triggers are in, and never shown.
+		const texts = root(element).querySelectorAll<HTMLElement>('[data-component="stepper"] > span[hidden]');
+		expect(Array.from(texts, (text) => text.textContent)).toEqual(["Completed", "Not completed", "Has errors"]);
+		expect(await violations(element)).toEqual([]);
+	});
+
+	it("points a trigger only at a description that is on the page", async () => {
+		const element = await scenario("undescribed");
+		const [first, second] = tabs(element);
+		// The current step has no status and no description: nothing to point at.
+		expect(first.hasAttribute("aria-describedby")).toBe(false);
+		expect(second.getAttribute("aria-describedby")?.split(" ")).toHaveLength(1);
+		expect(describedBy(second)).toEqual(["Not completed"]);
+		expect(await violations(element)).toEqual([]);
+	});
+
+	it("keeps the author's aria-describedby first, and a description outside an item is only text", async () => {
+		const element = await scenario("described");
+		const second = root(element).querySelector<HTMLElement>('button[data-step="second"]') as HTMLElement;
+		expect(second.getAttribute("aria-describedby")?.split(" ")[0]).toBe("hint");
+		expect(describedBy(second)).toEqual(["Optional", "Then this", "Not completed"]);
+		// Next to the trigger, not in it: a description, not hidden.
+		const description = root(element).querySelector('li [data-component="stepper-description"]');
+		expect(description?.hasAttribute("aria-hidden")).toBe(false);
+		const outside = root(element).querySelector('p[data-component="stepper-description"]');
+		expect([outside?.hasAttribute("id"), outside?.hasAttribute("aria-hidden")]).toEqual([false, false]);
+		// It survives every update of the flow.
+		await element.stepper.value.next();
+		await flush(element);
+		expect(describedBy(second)).toEqual(["Optional", "Then this"]);
+	});
+
+	it("says which step failed validation", async () => {
+		const element = await scenario("checked");
+		expect(await element.checked.value.next("nope")).toMatchObject({ accepted: false });
+		await settle(element);
+		const first = root(element).querySelector('button[data-step="a"]') as HTMLElement;
+		expect(describedBy(first)).toEqual(["Has errors"]);
+	});
+
+	it("speaks the page's language, keeps it in sync, and names the tablist after the root", async () => {
+		const element = await scenario("spoken", { messages: { complete: "Completado", pending: "Sin completar" } });
+		expect(describedBy(tab(/Second/))).toEqual(["Sin completar"]);
+		await userEvent.click(next());
+		expect(describedBy(tab(/First/))).toEqual(["Completado"]);
+		expect(screen.getByRole("tablist", { name: "Registro" }).element().tagName).toBe("OL");
+		element.messages = { complete: "Hecho" };
+		await settle(element);
+		expect(describedBy(tab(/First/))).toEqual(["Hecho"]);
+		expect(describedBy(tab(/Third/))).toEqual(["Not completed"]);
+		// `messages` is an option of the directive, never an attribute.
+		expect(root(element).querySelector("[messages]")).toBeNull();
+	});
+
+	it("names the tablist by reference when the root is named by reference, and your own name wins", async () => {
+		const element = await scenario("referenced");
+		const list = screen.getByRole("tablist", { name: "Checkout" }).element();
+		expect([list.getAttribute("aria-labelledby"), list.hasAttribute("aria-label")]).toEqual([
+			"checkout-heading",
+			false,
+		]);
+		element.label = "Your own";
+		await settle(element);
+		expect([list.getAttribute("aria-label"), list.hasAttribute("aria-labelledby")]).toEqual(["Your own", false]);
+	});
+
+	it("a list without triggers shows the progress: the current item and each item's status", async () => {
+		const element = await scenario("display");
+		const items = Array.from(root(element).querySelectorAll("li"));
+		expect(items.map((item) => item.getAttribute("aria-current"))).toEqual(["step", null, null]);
+		// Your own ids first.
+		expect(describedBy(items[1])).toEqual(["Yours", "Not completed"]);
+		await userEvent.click(next());
+		await flush(element);
+		expect(items.map((item) => item.getAttribute("aria-current"))).toEqual([null, "step", null]);
+		expect(describedBy(items[0])).toEqual(["Completed"]);
+		expect(items[1].getAttribute("aria-describedby")).toBe("mine");
+		expect(await violations(element)).toEqual([]);
+	});
+
+	it("inactive panels kept in the template are inert as well as hidden", async () => {
+		const element = await scenario("panels");
+		const panels = () =>
+			Array.from(root(element).querySelectorAll<HTMLElement>('[data-component="stepper-content"]'), (panel) =>
+				panel.getAttribute("inert"),
+			);
+		expect(panels()).toEqual([null, ""]);
+		await element.stepper.value.next();
+		await flush(element);
+		expect(panels()).toEqual(["", null]);
+	});
+
+	it("does not warn about a root with a name of its own", async () => {
+		const seen = await warnings(async () => {
+			await scenario("spoken");
+		});
+		expect(seen.filter((message) => message.includes("SZ006"))).toEqual([]);
 	});
 });
 
@@ -550,6 +678,9 @@ describe("templates", () => {
 		tabs(element)[2].focus();
 		await userEvent.keyboard("{ArrowLeft}");
 		await flush(element);
+		expect(root(element).activeElement?.getAttribute("data-step")).toBe("second");
+		await userEvent.keyboard("{Enter}");
+		await flush(element);
 		expect(element.stepper.value.current.id).toBe("second");
 		expect(tabs(element).map((tab) => tab.getAttribute("aria-posinset"))).toEqual(["3", "2", "1"]);
 	});
@@ -573,30 +704,39 @@ describe("templates", () => {
 		await flush(element);
 		expect([element.stepper.value.current.id, element.other.value.current.id]).toEqual(["first", "second"]);
 		(one.querySelector('[role="tab"]') as HTMLElement).focus();
-		await userEvent.keyboard("{End}");
+		await userEvent.keyboard("{End}{Enter}");
 		await flush(element);
 		expect([element.stepper.value.current.id, element.other.value.current.id]).toEqual(["third", "second"]);
 	});
 });
 
 describe("keyboard", () => {
-	it("a vertical list moves with up and down, and Home and End jump to the edges", async () => {
+	it("a vertical list moves focus with up and down, Home and End jump to the edges, and Enter picks", async () => {
 		const element = await scenario("vertical");
+		const focused = () => element.shadowRoot?.activeElement;
 		expect(root(element).querySelector("ol")?.getAttribute("aria-orientation")).toBe("vertical");
 		tabs(element)[0].focus();
 		await userEvent.keyboard("{ArrowRight}");
 		await flush(element);
-		expect(element.stepper.value.current.id).toBe("first");
+		expect(focused()).toBe(tabs(element)[0]);
 		await userEvent.keyboard("{ArrowDown}");
 		await flush(element);
-		expect(element.stepper.value.current.id).toBe("second");
+		expect(focused()).toBe(tabs(element)[1]);
 		await userEvent.keyboard("{End}");
 		await flush(element);
-		expect([element.stepper.value.current.id, element.shadowRoot?.activeElement]).toEqual(["third", tabs(element)[2]]);
+		expect(focused()).toBe(tabs(element)[2]);
+		// Only focus moved: the step is the one the user picks.
+		expect(element.stepper.value.current.id).toBe("first");
+		await userEvent.keyboard("{Enter}");
+		await flush(element);
+		expect([element.stepper.value.current.id, focused()]).toEqual(["third", tabs(element)[2]]);
 		await userEvent.keyboard("{Home}");
 		await flush(element);
-		expect(element.stepper.value.current.id).toBe("first");
+		expect(focused()).toBe(tabs(element)[0]);
 		await userEvent.keyboard("{ArrowUp}");
+		await flush(element);
+		expect(focused()).toBe(tabs(element)[0]);
+		await userEvent.keyboard(" ");
 		await flush(element);
 		expect(element.stepper.value.current.id).toBe("first");
 	});
@@ -619,6 +759,9 @@ describe("child components", () => {
 			// The key comes from inside the child's shadow root: the list still sees which tab it was.
 			(root(list).querySelector('button[data-step="second"]') as HTMLElement).focus();
 			await userEvent.keyboard("{ArrowRight}");
+			await flush(element);
+			expect(root(list).activeElement?.getAttribute("data-step")).toBe("third");
+			await userEvent.keyboard("{Enter}");
 			await flush(element);
 			expect(element.stepper.value.current.id).toBe("third");
 			expect(root(list).activeElement?.getAttribute("data-step")).toBe("third");

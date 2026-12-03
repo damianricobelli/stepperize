@@ -3,7 +3,7 @@ import { cache } from "lit/directives/cache.js";
 import { guard } from "lit/directives/guard.js";
 import { repeat } from "lit/directives/repeat.js";
 import { until } from "lit/directives/until.js";
-import { defineStepper, type Flow, type Options, type StepperPrimitives } from "../index";
+import { defineStepper, type Flow, type Messages, type Options, type StepperPrimitives } from "../index";
 
 export const steps = [
 	{ id: "first", title: "First", description: "Start here" },
@@ -44,7 +44,7 @@ export class Full extends LitElement {
 								<button ${s.trigger(step.id)}>
 									<span ${s.indicator(step.id)}></span>
 									<span>${step.title}</span>
-									<span>${step.description}</span>
+									<span ${s.description(step.id)}>${step.description}</span>
 								</button>
 							</li>
 						`,
@@ -83,6 +83,7 @@ export class Scenario extends LitElement {
 		later: { attribute: false },
 		order: { attribute: false },
 		options: { attribute: false },
+		messages: { attribute: false },
 	};
 	declare name: string;
 	declare show: boolean;
@@ -91,6 +92,7 @@ export class Scenario extends LitElement {
 	declare later: Promise<unknown> | undefined;
 	declare order: string[] | undefined;
 	declare options: StepOptions;
+	declare messages: Partial<Messages> | undefined;
 	stepper = flow.controller(this, () => this.options);
 	checked = checked.controller(this);
 	/** For `until`: one promise per trigger, made once, as `until` needs. */
@@ -292,6 +294,66 @@ export class Scenario extends LitElement {
 					</div>
 				`;
 			}
+			case "described":
+				return html`
+					<div ${s.root()} aria-label="Sign up">
+						<p id="hint">Optional</p>
+						<ol ${s.list()}>
+							${s.steps.map(
+								(step) => html`
+									<li ${s.item(step.id)}>
+										<button ${s.trigger(step.id)} aria-describedby="hint">${step.title}</button>
+										<span ${s.description(step.id)}>${step.description}</span>
+									</li>
+								`,
+							)}
+						</ol>
+						<p ${s.description("first")}>Not in an item</p>
+					</div>
+				`;
+			case "undescribed":
+				return html`
+					<div ${s.root()} aria-label="Sign up">
+						<ol ${s.list()}>
+							${s.steps.map((step) => html`<li ${s.item(step.id)}><button ${s.trigger(step.id)}>${step.title}</button></li>`)}
+						</ol>
+						${s.steps.map((step) => html`<div ${s.content(step.id)}>${step.title}</div>`)}
+					</div>
+				`;
+			case "spoken":
+				return html`
+					<div ${s.root({ messages: this.messages })} aria-label="Registro">
+						<ol ${s.list()}>
+							${s.steps.map((step) => html`<li ${s.item(step.id)}><button ${s.trigger(step.id)}>${step.title}</button></li>`)}
+						</ol>
+						<button ${s.next()}>Continue</button>
+					</div>
+				`;
+			case "referenced":
+				return html`
+					<h2 id="checkout-heading">Checkout</h2>
+					<div ${s.root()} aria-labelledby="checkout-heading">
+						<ol ${s.list()} aria-label=${this.label ?? nothing}>
+							${s.steps.map((step) => html`<li ${s.item(step.id)}><button ${s.trigger(step.id)}>${step.title}</button></li>`)}
+						</ol>
+					</div>
+				`;
+			case "display":
+				return html`
+					<div ${s.root()} aria-label="Checkout">
+						<ol ${s.list()}>
+							${s.steps.map(
+								(step) => html`
+									<li ${s.item(step.id)} aria-describedby=${step.id === "second" ? "mine" : nothing}>
+										<span ${s.indicator(step.id)}></span>${step.title}
+									</li>
+								`,
+							)}
+						</ol>
+						<p id="mine">Yours</p>
+						<button ${s.next()}>Continue</button>
+					</div>
+				`;
 			case "vertical":
 				return html`
 					<div ${s.root()}>
@@ -384,7 +446,7 @@ export class Served extends LitElement {
 		const s = this.stepper;
 		const current = s.value.current.id;
 		return html`
-			<div ${s.root()}>
+			<div ${s.root()} aria-label="Checkout">
 				<ol ${s.list()}>
 					${s.steps.map(
 						(step) => html`

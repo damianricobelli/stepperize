@@ -12,6 +12,7 @@ export type Code =
 	| "SZ003" // Trigger outside Stepper.List
 	| "SZ004" // part rendered in another shadow root than its Root
 	| "SZ005" // trigger that is not a button
+	| "SZ006" // Root without a name of its own
 	| "SZ100" // missing Provider / Root
 	| "SZ101" // missing Stepper.Item
 	| "SZ102" // unknown step id

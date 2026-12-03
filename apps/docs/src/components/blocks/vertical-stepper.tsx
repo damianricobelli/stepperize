@@ -14,6 +14,7 @@ export function VerticalStepperBlock() {
 
 	return (
 		<Stepper.Root
+			aria-label="Account setup"
 			orientation="vertical"
 			className="w-full max-w-2xl rounded-xl border bg-background p-6 shadow-sm"
 		>

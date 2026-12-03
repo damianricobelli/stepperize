@@ -74,6 +74,7 @@ function clear() {
 export function SaveResumeBlock() {
 	return (
 		<Stepper.Root
+			aria-label="Application"
 			onChange={save}
 			className="w-full max-w-md rounded-xl border bg-background p-6 shadow-sm"
 		>

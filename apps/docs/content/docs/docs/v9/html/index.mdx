@@ -58,9 +58,13 @@ and keeps them in sync with the flow:
 - **State for your CSS.** `data-state` and `data-invalid` on items, triggers
   and indicators; `data-disabled` on items, triggers, Prev and Next; `data-pending`
   on the root, Prev and Next.
-- **Panels.** The panel of the current step is shown; the others get `hidden`.
-- **Keyboard.** Arrow keys, Home and End between tabs, mirrored in
-  right-to-left pages.
+- **Panels.** The panel of the current step is shown; the others get `hidden`
+  and `inert`.
+- **Keyboard.** Arrow keys, Home and End move focus between tabs, mirrored in
+  right-to-left pages; Enter or Space selects the focused one.
+- **Status.** Each trigger is described by its step's description and its
+  status ("Completed", "Not completed", "Has errors"), in your words with
+  `options.messages`.
 - **Focus and announcements.** The new step is announced to screen readers,
   and focus moves to the new panel when the focused field was hidden.
 - **Buttons.** Triggers, Prev and Next move the flow, and are disabled when

@@ -1,8 +1,18 @@
 import type { Step } from "@stepperize/core";
 import { reportError } from "@stepperize/core/primitives";
 import React from "react";
-import type { Scope } from "../definition";
-import { element, ItemContext, primitive, useDevRef, useItem } from "./shared";
+import { type Scope, useCommitEffect } from "../definition";
+import {
+	DescribedContext,
+	descriptionId,
+	element,
+	ItemContext,
+	primitive,
+	TriggerContext,
+	UiContext,
+	useDevRef,
+	useItem,
+} from "./shared";
 import type { Component, PrimitiveProps } from "./types";
 
 type SpanProps = PrimitiveProps<"span">;
@@ -12,11 +22,22 @@ export function createText(field: "title" | "description"): Component<SpanProps>
 	const name = field === "title" ? "Title" : "Description";
 	return primitive<SpanProps>(name, ({ render, children, ...rest }, forwardedRef) => {
 		const item = React.useContext(ItemContext);
+		const ui = React.useContext(UiContext);
+		const inTrigger = React.useContext(TriggerContext);
+		// Tell the Item there is a Description, so its trigger points at it. A Title says nothing.
+		const describe = React.useContext(DescribedContext)?.describe;
+		useCommitEffect(() => (field === "description" && ui ? describe?.() : undefined), [describe, ui]);
 		const ref = useDevRef(name, render, forwardedRef);
 		const fallback = (item?.step as Record<string, React.ReactNode> | undefined)?.[field];
+		// A Description in an Item is what its trigger's `aria-describedby` points at. Inside the trigger it is
+		// hidden as well, so it is read once, as the description, and not again as part of the name.
+		const described =
+			field === "description" && item && ui
+				? { id: descriptionId(ui, item.step.id), "aria-hidden": inTrigger || undefined }
+				: undefined;
 		return element(
 			"span",
-			{ "data-component": `stepper-${field}`, ...rest, ref, children: children ?? fallback },
+			{ "data-component": `stepper-${field}`, ...described, ...rest, ref, children: children ?? fallback },
 			render,
 		);
 	});

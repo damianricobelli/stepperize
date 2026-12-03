@@ -1,18 +1,21 @@
-import type { Id, Step, StepState } from "@stepperize/core";
+import type { Step, StepState } from "@stepperize/core";
 import { fail } from "@stepperize/core";
-import { reportError } from "@stepperize/core/primitives";
+import { onListKeydown } from "@stepperize/core/primitives";
 import React from "react";
 import type { Scope } from "../definition";
-import { element, IndexContext, ItemContext, primitive, useDevRef, useUi } from "./shared";
+import { useCommitEffect } from "../definition";
+import {
+	DescribedContext,
+	element,
+	IndexContext,
+	ItemContext,
+	joinIds,
+	primitive,
+	statusIds,
+	useDevRef,
+	useUi,
+} from "./shared";
 import type { Component, ItemProps, ItemValue, ListProps } from "./types";
-
-// Key -> index delta per orientation; Home/End jump to the edges.
-const KEYS: Record<string, [horizontal: number, vertical: number]> = {
-	ArrowRight: [1, 0],
-	ArrowLeft: [-1, 0],
-	ArrowDown: [0, 1],
-	ArrowUp: [0, -1],
-};
 
 /** `true` inside a tablist: its items are presentational. */
 const TablistContext = React.createContext(false);
@@ -21,37 +24,14 @@ export function createList<S extends readonly Step[]>(scope: Scope<S>): Componen
 	return primitive<ListProps<S>, HTMLOListElement>("List", (props, forwardedRef) => {
 		const ui = useUi();
 		const { orientation = ui.orientation, render, children, onKeyDown, ...rest } = props;
-		// Read the flow lazily in the handler so List never re-renders on navigation.
+		// Never read while rendering, so List never re-renders on navigation.
 		const flow = scope.useShared();
 		const ref = useDevRef("List", render, forwardedRef);
 
+		// Arrow keys, Home and End move focus only (manual activation); Enter and Space press the tab.
 		const handleKeyDown = (e: React.KeyboardEvent<HTMLOListElement>) => {
 			onKeyDown?.(e);
-			const target = e.target as HTMLElement;
-			if (e.defaultPrevented || target.getAttribute?.("role") !== "tab") return;
-			const horizontal = orientation === "horizontal";
-			let delta = KEYS[e.key]?.[horizontal ? 0 : 1];
-			if (!delta && e.key !== "Home" && e.key !== "End") return;
-			// Only this instance's tabs, in DOM order: nested lists stay correct.
-			const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')).filter((tab) =>
-				tab.id.startsWith(ui.id),
-			);
-			const from = tabs.indexOf(target);
-			if (from === -1) return;
-			// Left and right swap in right-to-left layouts.
-			if (delta && horizontal && getComputedStyle(e.currentTarget).direction === "rtl") delta = -delta;
-			const last = tabs.length - 1;
-			const tab =
-				tabs[e.key === "Home" ? 0 : e.key === "End" ? last : Math.min(last, Math.max(0, from + (delta ?? 0)))];
-			e.preventDefault();
-			const id = tab.dataset.step as Id<S>;
-			if (tab === target || !flow.canGoTo(id)) return;
-			flow
-				.goTo(id)
-				.then((result) => {
-					if (result.accepted) tab.focus();
-				})
-				.catch(reportError);
+			onListKeydown(e.nativeEvent, e.currentTarget, flow, ui, orientation);
 		};
 
 		const domProps = {
@@ -59,6 +39,14 @@ export function createList<S extends readonly Step[]>(scope: Scope<S>): Componen
 			"data-orientation": orientation,
 			role: ui.tabs ? ("tablist" as const) : undefined,
 			"aria-orientation": ui.tabs ? orientation : undefined,
+			// A tablist repeats the Root's name. A name you pass wins: then neither of the Root's is added,
+			// since an `aria-labelledby` from the Root would override your `aria-label`.
+			...(rest["aria-label"] === undefined && rest["aria-labelledby"] === undefined
+				? {
+						"aria-label": ui.tabs && !ui.labelledby ? (ui.label ?? "Stepper") : undefined,
+						"aria-labelledby": ui.tabs ? ui.labelledby : undefined,
+					}
+				: {}),
 			...rest,
 			ref,
 			onKeyDown: handleKeyDown,
@@ -81,6 +69,7 @@ export function createItem<S extends readonly Step[]>(scope: Scope<S>): Componen
 	return primitive<ItemProps<S>, HTMLLIElement>("Item", (props, forwardedRef) => {
 		const { step: id, render, children, ...rest } = props;
 		const inTablist = React.useContext(TablistContext);
+		const ui = useUi();
 		const auto = React.useContext(IndexContext);
 		const flow = scope.useShared();
 		const ref = useDevRef("Item", render, forwardedRef);
@@ -117,6 +106,22 @@ export function createItem<S extends readonly Step[]>(scope: Scope<S>): Componen
 			[step, index, bits],
 		);
 
+		// How many Descriptions this Item holds. Assumed until the first commit says otherwise, so server
+		// HTML and hydration agree for the usual markup; a Description's own effect runs before this one.
+		const descriptions = React.useRef(0);
+		const [described, setDescribed] = React.useState(true);
+		useCommitEffect(() => setDescribed(descriptions.current > 0), []);
+		// Stable, so a Description registers once and not again on every change of `described`.
+		const describe = React.useCallback(() => {
+			descriptions.current++;
+			setDescribed(true);
+			return () => {
+				descriptions.current--;
+				if (!descriptions.current) setDescribed(false);
+			};
+		}, []);
+		const describedValue = React.useMemo(() => ({ described, describe }), [described, describe]);
+
 		const domProps = {
 			"data-component": "stepper-item",
 			"data-step": step.id,
@@ -126,9 +131,21 @@ export function createItem<S extends readonly Step[]>(scope: Scope<S>): Componen
 			// A tablist owns its tabs directly: the <li> must not expose a listitem in between.
 			role: inTablist ? ("presentation" as const) : undefined,
 			...rest,
+			// Without triggers the Items are a display of the progress: they say which step is
+			// current, and each one points at its status, as a trigger would.
+			...(ui.triggers
+				? {}
+				: {
+						"aria-current": value.state === "current" ? ("step" as const) : undefined,
+						"aria-describedby": joinIds(rest["aria-describedby"], statusIds(ui, value)),
+					}),
 			ref,
 			children,
 		};
-		return <ItemContext.Provider value={value}>{element("li", domProps, render)}</ItemContext.Provider>;
+		return (
+			<ItemContext.Provider value={value}>
+				<DescribedContext.Provider value={describedValue}>{element("li", domProps, render)}</DescribedContext.Provider>
+			</ItemContext.Provider>
+		);
 	});
 }

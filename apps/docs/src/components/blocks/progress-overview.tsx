@@ -17,7 +17,10 @@ export function ProgressOverviewBlock() {
 	const [completed, setCompleted] = useState(false);
 
 	return (
-		<Stepper.Root className="w-full max-w-md rounded-xl border bg-background p-6 shadow-sm">
+		<Stepper.Root
+			aria-label="Setup progress"
+			className="w-full max-w-md rounded-xl border bg-background p-6 shadow-sm"
+		>
 			{(stepper) => {
 				const completedSteps = stepper.index;
 				const remaining = stepper.steps.length - stepper.index - 1;
