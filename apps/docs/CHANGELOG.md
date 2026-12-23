@@ -1,5 +1,18 @@
 # docs
 
+## 4.2.4
+
+### Patch Changes
+
+- Updated dependencies [[`4d06189`](https://github.com/damianricobelli/stepperize/commit/4d0618949968d4a1a7a50fec741a4d1697fad2c3)]:
+  - @stepperize/core@9.3.0
+  - @stepperize/react@9.3.0
+  - @stepperize/vue@9.3.0
+  - @stepperize/svelte@9.3.0
+  - @stepperize/solid@9.3.0
+  - @stepperize/angular@9.3.0
+  - @stepperize/lit@9.3.0
+
 ## 4.2.3
 
 ### Patch Changes
