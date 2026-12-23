@@ -56,44 +56,28 @@ For state that is not form values (a rich editor, an upload in progress), see
 
 ## Pattern 3: show errors next to their fields
 
-When the step's schema rejects the data, `stepper.issues()` returns why. Each
-issue has a `message` and a `path`; turn them into a map by field name once
-and reuse it.
-
-```tsx title="field-errors.ts"
-import type { Issue } from "@stepperize/react";
-
-/** The first message of each field, keyed by its path: "email", "address.zip". */
-export function fieldErrors(issues: ReadonlyArray<Issue> = []) {
-  const errors: Record<string, string> = {};
-  for (const issue of issues) {
-    const key = (issue.path ?? [])
-      .map((part) => String(typeof part === "object" ? part.key : part))
-      .join(".");
-    errors[key] ??= issue.message;
-  }
-  return errors;
-}
-```
+When the step's schema rejects the data, `errors` on
+[`useStep`](/docs/v9/react/api/define-stepper#usestep) has the first message of
+each field, by its path: `errors.email`, `errors["address.zip"]`.
 
 ```tsx
 function PersonalStep() {
-  const stepper = checkout.useStepperContext();
-  const errors = fieldErrors(stepper.issues("personal"));
+  const personal = checkout.useStep("personal");
+  const { errors } = personal;
 
   return (
     <form
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
-        stepper.next(Object.fromEntries(new FormData(event.currentTarget)));
+        personal.next(Object.fromEntries(new FormData(event.currentTarget)));
       }}
     >
       <label htmlFor="email">Email</label>
       <input
         id="email"
         name="email"
-        defaultValue={stepper.data.personal?.email}
+        defaultValue={personal.data?.email}
         aria-invalid={!!errors.email}
         aria-describedby={errors.email ? "email-error" : undefined}
       />

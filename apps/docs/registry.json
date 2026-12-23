@@ -284,7 +284,7 @@
 			"title": "Conditional Onboarding",
 			"description": "Onboarding whose path is computed from an earlier answer: team accounts visit the invite step, personal accounts skip it.",
 			"dependencies": [
-				"@stepperize/react@^9.0.0",
+				"@stepperize/react@^9.3.0",
 				"lucide-react"
 			],
 			"registryDependencies": [],

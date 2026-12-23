@@ -1,4 +1,16 @@
-import { createStepper, type Flow, fail, type Options, type Step, type Stepper, warn } from "@stepperize/core";
+import {
+	createStepper,
+	type Flow,
+	fail,
+	type Id,
+	included,
+	liveStep,
+	type Options,
+	type Step,
+	type StepHandle,
+	type Stepper,
+	warn,
+} from "@stepperize/core";
 import { OPTION_KEYS } from "@stepperize/core/primitives";
 import {
 	type ComputedRef,
@@ -9,6 +21,7 @@ import {
 	type InjectionKey,
 	inject,
 	type MaybeRefOrGetter,
+	markRaw,
 	onActivated,
 	onDeactivated,
 	onMounted,
@@ -47,6 +60,12 @@ export type Definition<S extends readonly Step[]> = {
 		(): Readonly<Stepper<S>>;
 		<T>(selector: (stepper: Readonly<Stepper<S>>) => T): ComputedRef<T>;
 	};
+	/**
+	 * One step of the flow of the nearest `Provider` or `Stepper.Root`, typed
+	 * with its own data: what the component that renders that step needs. Reactive,
+	 * like the stepper: do not destructure its state.
+	 */
+	useStep: <I extends Id<S>>(id: I) => StepHandle<S, I>;
 	/** Share one flow with every component below. It renders no element: `$el` is a placeholder node. */
 	Provider: StepperComponent<ProviderProps<S>, ProviderSlots, Text | Comment>;
 };
@@ -64,6 +83,7 @@ export type Shared<S extends readonly Step[]> = {
 export const optionProps = {
 	linear: { type: Boolean, default: undefined },
 	next: Object,
+	when: Object,
 	guard: Function,
 	// A wrapper that merges its own listener with the caller's hands over an array.
 	onChange: [Function, Array],
@@ -96,6 +116,8 @@ const STATE: ReadonlySet<PropertyKey> = new Set([
 	"steps",
 	"current",
 	"index",
+	"path",
+	"position",
 	"isFirst",
 	"isLinear",
 	"isLast",
@@ -133,6 +155,9 @@ export function createDefinition<const S extends readonly Step[]>(steps: S, defa
 			snapshot: now.snapshot,
 			get next() {
 				return current.value.next;
+			},
+			get when() {
+				return current.value.when;
 			},
 			get guard() {
 				return current.value.guard;
@@ -184,6 +209,19 @@ export function createDefinition<const S extends readonly Step[]>(steps: S, defa
 			);
 			// Before the owner renders, so a `step` that changed is followed in the same render.
 			watch(current, flush);
+			// What the conditions read is tracked here, so the path follows a ref they depend on.
+			const conditions = computed(() => {
+				const { when } = current.value;
+				return when ? included(steps, when, view.value.data) : "";
+			});
+			watch(
+				conditions,
+				() => {
+					pending = current.value;
+				},
+				{ flush: "sync" },
+			);
+			watch(conditions, flush);
 		}
 		if (getCurrentScope()) onScopeDispose(() => flow.destroy());
 		else if (process.env.NODE_ENV !== "production") {
@@ -255,6 +293,11 @@ export function createDefinition<const S extends readonly Step[]>(steps: S, defa
 			const shared = useShared();
 			// Views are immutable: a selector sees one of them, and `computed` drops results that did not change.
 			return (selector ? computed(() => selector(shared.view.value)) : shared.stepper) as never;
+		},
+		useStep: (id) => {
+			const { flow, view } = useShared();
+			const handle = computed(() => view.value.step(id));
+			return markRaw(liveStep(() => handle.value, flow.step(id)));
 		},
 		// The public type adds the generic step ids, the listeners and `v-slots`, which runtime props cannot express.
 		Provider: defineComponent({

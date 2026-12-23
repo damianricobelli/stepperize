@@ -13,6 +13,7 @@ import type { Component, RootProps } from "./types";
 const OPTION_KEYS = [
 	"linear",
 	"next",
+	"when",
 	"guard",
 	"onChange",
 	"onFinish",

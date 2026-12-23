@@ -7,6 +7,7 @@ import type { ProviderProps } from "./types.js";
 let {
 	linear,
 	next,
+	when,
 	guard,
 	onChange,
 	onFinish,
@@ -19,7 +20,7 @@ let {
 const scope = useScope();
 share(
 	scope,
-	useFlow(scope, () => defined({ linear, next, guard, onChange, onFinish, snapshot, step, onInvalidStep })),
+	useFlow(scope, () => defined({ linear, next, when, guard, onChange, onFinish, snapshot, step, onInvalidStep })),
 );
 </script>
 

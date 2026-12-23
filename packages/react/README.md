@@ -67,6 +67,7 @@ if (!result.accepted) console.log(result.reason, result.issues);
 | | |
 | --- | --- |
 | `current`, `index`, `steps` | Where the flow is. |
+| `path`, `position` | The steps this person goes through, and where they are in them. |
 | `isFirst`, `isLast`, `progress` | Derived position. `isLast` means `next()` finishes the flow. |
 | `isFinished` | `next()` completed the last step and `onFinish` settled. |
 | `state(id)` | `"pending"`, `"current"` or `"complete"`. |
@@ -74,6 +75,7 @@ if (!result.accepted) console.log(result.reason, result.issues);
 | `output` | What the schema of each complete step produced: transforms and defaults applied. |
 | `validate(id?)` | Check a step without moving. Resolves with its issues, or `undefined`. |
 | `issues(id?)` | Why the last validation failed, until the data changes. |
+| `step(id)` | One step with its own `data`, `errors` and `next`, typed. `useStep(id)` reads it from the shared flow. |
 | `next(data?)`, `prev()`, `goTo(id)` | Moves. Each resolves with `{ accepted, ... }`. |
 | `canGoTo(id)`, `isPending` | Whether a jump is allowed, and whether an async check is running. |
 | `match(handlers)` | Exhaustive rendering by step. |
@@ -88,7 +90,9 @@ Pass them to `defineStepper(steps, options)` as defaults, or to `useStepper`,
 checkout.useStepper({
   // Only move forward through next(); completed steps can be revisited.
   linear: true,
-  // Branch on a step's validated data.
+  // Leave a step out while its condition is false.
+  when: { payment: (data) => data.shipping?.address !== "pickup" },
+  // Or branch on a step's validated data.
   next: { shipping: (data) => (data.address === "pickup" ? "review" : "payment") },
   // Runs before every move. Return false to refuse it. May be async.
   guard: ({ direction }) => direction !== "prev" || confirm("Discard changes?"),

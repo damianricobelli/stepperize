@@ -27,6 +27,7 @@ import {
 	type Ui,
 } from "@stepperize/core/primitives";
 import {
+	type Accessor,
 	type Component,
 	createComponent,
 	createComputed,
@@ -36,6 +37,7 @@ import {
 	createSignal,
 	createUniqueId,
 	DEV,
+	For,
 	type JSX,
 	mergeProps,
 	on,
@@ -168,6 +170,10 @@ const NONE = () => ({});
 
 /** `<Show>` as Content uses it: one signature instead of the keyed overloads. */
 const Mount: Component<{ when: boolean; children: JSX.Element }> = Show;
+
+/** `<For>` as List uses it. */
+const Steps: Component<{ each: readonly Step[]; children: (step: Step, position: Accessor<number>) => JSX.Element }> =
+	For;
 
 /**
  * For Prev and Next: `type="button"` unless `as` names another tag. A component
@@ -308,8 +314,8 @@ function createList<S extends readonly Step[]>(scope: Scope<S>) {
 	return polymorphic<"ol", ListOwnProps<S>>((props) => {
 		const [local, rest] = splitProps(props, ["orientation", "children", "as", "ref", "onKeyDown", "onkeydown"]);
 		const { ui } = useRoot();
-		// Read lazily in the handler so the List never updates on navigation.
-		const { flow } = scope.useShared();
+		// Read lazily in the handler. The path only changes when its steps do, so navigation updates nothing here.
+		const { flow, stepper } = scope.useShared();
 		const orientation = () => local.orientation ?? ui.orientation;
 		return createComponent(TablistContext.Provider, {
 			value: ui,
@@ -338,16 +344,20 @@ function createList<S extends readonly Step[]>(scope: Scope<S>) {
 						},
 						get children() {
 							const children = local.children;
-							// Called once per step, untracked like every other render function.
+							// Called once for each step that joins the path, untracked like every other render function.
 							return renders(children)
-								? scope.steps.map((step, index) =>
-										createComponent(IndexContext.Provider, {
-											value: index,
-											get children() {
-												return untrack(() => children(step, index));
-											},
-										}),
-									)
+								? createComponent(Steps, {
+										get each() {
+											return stepper.path;
+										},
+										children: (step, position) =>
+											createComponent(IndexContext.Provider, {
+												value: scope.positions.get(step.id) ?? -1,
+												get children() {
+													return untrack(() => children(step, position()));
+												},
+											}),
+									})
 								: children;
 						},
 					},
@@ -383,6 +393,12 @@ function createItem<S extends readonly Step[]>(scope: Scope<S>) {
 			},
 			get index() {
 				return value().index;
+			},
+			get position() {
+				return value().position;
+			},
+			get total() {
+				return value().total;
 			},
 			get state() {
 				return value().state;
@@ -483,7 +499,7 @@ function createTrigger<S extends readonly Step[]>(scope: Scope<S>) {
 			// A default only: with `as`, the type of your own element stands. A trigger is often a link.
 			mergeProps(() => (local.as ? {} : { type: "button" }), rest),
 			() => {
-				const attrs = triggerAttrs(ui, item, disabled(), scope.steps.length, described());
+				const attrs = triggerAttrs(ui, item, disabled(), item.total, described());
 				// Yours first, then the step's Description and its status ("Completed", "Not completed", "Has errors").
 				return {
 					...attrs,

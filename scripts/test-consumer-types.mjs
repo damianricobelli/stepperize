@@ -32,6 +32,8 @@ const id: Id<typeof steps> = flow.current.id;
 void flow.goTo("done");
 // @ts-expect-error: not a step of this flow.
 void flow.goTo("nope");
+// @ts-expect-error: a repeated id.
+createStepper([{ id: "account" }, { id: "account" }]);
 export { bindStepper, id, primitives };`,
 	...Object.fromEntries(
 		["react", "vue", "svelte", "solid", "lit", "angular"].map((name) => [
@@ -45,6 +47,8 @@ const id: Id<typeof definition.steps> = flow.current.id;
 void flow.goTo("done");
 // @ts-expect-error: not a step of this flow.
 void flow.goTo("nope");
+// @ts-expect-error: a repeated id.
+defineStepper([{ id: "account" }, { id: "account" }]);
 const bare = headless.defineStepper([{ id: "account" }, { id: "done" }]).create();
 // @ts-expect-error: not a step of this flow.
 void bare.goTo("nope");

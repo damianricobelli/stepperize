@@ -6,6 +6,38 @@ description: What changed in each release of Stepperize v9.
 Release notes for Stepperize v9. Earlier releases are in the
 [v8 changelog](/docs/v8/changelog).
 
+## v9.3.0
+
+In every binding, unless a line says otherwise.
+
+### Conditional steps
+
+- **`when`** says which steps are part of the flow, from the data as it is
+  typed or from anything outside it. See
+  [Steps that only apply sometimes](/docs/v9/react/guides/branching#steps-that-only-apply-sometimes).
+- **`path` and `position`** on the stepper: the steps this person goes through,
+  and where they are in them. "Step 2 of 3" no longer needs a calculation.
+
+### One step at a time
+
+- **`useStep(id)`** (`injectStep(id)` in Angular, `stepper.step(id)` everywhere)
+  gives the component of a step its own data, errors and actions, typed. Its
+  `errors` are keyed by field, and its `next` never writes into another step.
+- **`type<T>()`** types the data of a step without validating it.
+
+### What to check when you upgrade
+
+- `progress` and `isFirst` follow `path`. In a flow with `next` branches,
+  `progress` now reaches `1` on every ending, and `Stepper.List` stops listing a
+  step once an answer skipped it. The index it passes is the position in `path`.
+- A repeated literal step id is a type error. It already threw at run time. For
+  a function of yours that wraps `defineStepper`, see
+  [Wrapping defineStepper](/docs/v9/react/concepts/steps#wrapping-definestepper).
+- `Reason` has a new member, `"inactive"`. An exhaustive `switch` needs a case.
+- A `linear` flow no longer finishes with an incomplete step behind the person:
+  `next()` on the last step goes to it. A snapshot you write by hand for a linear
+  flow has to list the steps already done in `complete`.
+
 ## v9.1.0
 
 Stepperize is no longer React only. Every package now shares one version, so

@@ -162,6 +162,12 @@ In a linear flow:
   [complete](/docs/v9/:framework/concepts/step-state). Anything else resolves with
   `reason: "policy"`, without calling the guard.
 - `prev()` always works.
+- The flow never finishes with an incomplete step behind the person. On the last
+  step, `next()` goes to it instead, and `isLast` is `false` meanwhile. That
+  happens when its data was edited from a later step, when a changed answer leads
+  through it, or when its
+  [`when`](/docs/v9/:framework/guides/branching#steps-that-only-apply-sometimes)
+  condition started to apply.
 - `canGoTo(id)` tells you in advance, which is what disables the triggers of
   the primitives.
 

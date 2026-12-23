@@ -20,8 +20,8 @@ let {
 
 const scope = useScope();
 const { ui } = useRoot();
-// Read lazily in the handler so the List never updates on navigation.
-const { flow } = useShared(scope);
+// Read lazily in the handler. The path only changes when its steps do, so navigation updates nothing here.
+const { flow, stepper } = useShared(scope);
 setTablist(ui);
 const attach = useElement<HTMLOListElement>(
 	"List",
@@ -51,8 +51,8 @@ const attrs = $derived.by(() => {
 {:else}
 	<ol {...attrs}>
 		{#if item}
-			{#each scope.steps as step, index (step.id)}
-				<Index {index}>{@render item(step, index)}</Index>
+			{#each stepper.path as step, position (step.id)}
+				<Index index={scope.positions.get(step.id) ?? -1}>{@render item(step, position)}</Index>
 			{/each}
 		{:else}
 			{@render children?.()}

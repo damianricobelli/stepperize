@@ -40,7 +40,7 @@ const click: MouseEventHandler<HTMLElement> = (event) => {
 	if (!event.defaultPrevented && !item.pending) flow.goTo(item.step.id).catch(reportError);
 };
 const attrs = $derived.by(() => {
-	const own = triggerAttrs(ui, item, !!disabled || blocked, scope.steps.length, described?.described ?? true);
+	const own = triggerAttrs(ui, item, !!disabled || blocked, item.total, described?.described ?? true);
 	return {
 		// A default only: with `child`, the type of your own element stands.
 		...(child ? {} : { type: "button" as const }),

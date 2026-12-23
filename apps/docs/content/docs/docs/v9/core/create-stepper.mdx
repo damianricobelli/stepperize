@@ -88,6 +88,8 @@ on is dropped.
 | `Options<S>` | The options. |
 | `Stepper<S>`, `Flow<S>` | What `get()` returns, and a live flow. |
 | `Snapshot<S>` | `{ step, history, data, complete }`. |
-| `Result<S>`, `Reason` | What a move resolves with. `Reason` is `"invalid" \| "guard" \| "policy" \| "pending" \| "boundary" \| "finished" \| "cancelled"`. |
+| `Result<S>`, `Reason` | What a move resolves with. `Reason` is `"invalid" \| "guard" \| "policy" \| "inactive" \| "pending" \| "boundary" \| "finished" \| "cancelled"`. |
+| `StepHandle<S, I>`, `FieldErrors<T>` | What `step(id)` returns, and its `errors`. |
+| `UniqueStepIds<S>` | Makes a repeated id a type error in your own wrapper of `createStepper`. |
 | `GuardContext<S>` | The argument of `guard`. |
 | `Issue` | `{ message, path? }`, as Standard Schema defines it. |

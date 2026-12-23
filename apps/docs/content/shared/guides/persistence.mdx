@@ -562,6 +562,10 @@ dropped from `step`, `history` and `complete`, and the flow starts on the
 first step if `step` was the one that disappeared. A snapshot from an older
 version of your flow never throws.
 
+A snapshot that points at a step
+[`when`](/docs/v9/:framework/guides/branching#steps-that-only-apply-sometimes)
+leaves out starts on the nearest step that applies.
+
 The data of each step is not checked when it is loaded. It is validated like
 any other data, the next time `next()` runs on that step.
 

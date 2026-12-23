@@ -58,8 +58,9 @@ export type ProviderProps<S extends readonly Step[]> = Options<S> & { children?:
 export type ListOwnProps<S extends readonly Step[]> = {
 	orientation?: Orientation;
 	/**
-	 * Content, or a function called once per step, which must declare the `step`
-	 * parameter. Items inside it know their step. A function without parameters
+	 * Content, or a function called once for each step of the flow's `path`, which
+	 * must declare the `step` parameter. Items inside it know their step. `index`
+	 * is where the step was when it joined: `useItem().position` follows the path. A function without parameters
 	 * is content, like what `<For>` returns.
 	 */
 	children?: JSX.Element | ((step: S[number], index: number) => JSX.Element);

@@ -48,10 +48,12 @@ See [The flow and the stepper](/docs/v9/:framework/concepts/stepper).
 | `steps` | `Step[]` | The steps of the definition. |
 | `current` | `Step` | The step being shown, with all its fields. |
 | `index` | `number` | Position of `current` in `steps`. |
-| `isFirst` | `boolean` | `current` is the first step. |
+| `path` | `Step[]` | The steps this flow goes through as things stand: `steps` without the ones [`when`](/docs/v9/:framework/api/options#when) leaves out and the ones the answers skipped. Always holds `current`. See [The path](/docs/v9/:framework/guides/branching#the-path). |
+| `position` | `number` | Position of `current` in `path`. |
+| `isFirst` | `boolean` | `current` is the first step of `path`. |
 | `isLinear` | `boolean` | The flow is `linear`: only `next()` moves forward. The primitives render a list of steps instead of tabs. |
 | `isLast` | `boolean` | `next()` finishes the flow. See [Branching](/docs/v9/:framework/guides/branching#islast). |
-| `progress` | `number` | Position of `current` in `steps`, from `0` to `1`. |
+| `progress` | `number` | Position of `current` in `path`, from `0` to `1`. |
 | `data` | `object` | The data of every step, by id, as it was typed: drafts included. Typed by each step's schema input. |
 | `output` | `object` | What the schema of each complete step produced, by id: transforms and defaults applied. Typed by each step's schema output. See [Draft data and validated output](/docs/v9/:framework/guides/validation#draft-data-and-validated-output). |
 | `isPending` | `boolean` | An async schema, guard or `onFinish` is running. |
@@ -64,15 +66,75 @@ See [The flow and the stepper](/docs/v9/:framework/concepts/stepper).
 | `state(id)` | `"pending" \| "current" \| "complete"` | `complete` means `next()` validated the step and moved on, and its data has not changed since. The step being shown is always `current`. See [Step state](/docs/v9/:framework/concepts/step-state). |
 | `issues(id?)` | `Issue[] \| undefined` | Issues of the last failed validation of a step (a rejected `next()` or a `validate()`), the current one by default, until its data changes. |
 | `canGoTo(id)` | `boolean` | Whether `goTo(id)` is allowed right now. Does not run the guard. |
+| [`step(id)`](#step) | `StepHandle` | One step with its own data, errors and actions, typed by its id. |
 | `match(handlers)` | The handler's result | Runs the handler of the current step with `(step, data)`. Exhaustive. |
 | `snapshot()` | `Snapshot` | Everything needed to resume the flow. |
+
+### step
+
+<FrameworkCode>
+
+```ts framework="react vue svelte solid"
+const shipping = stepper.step("shipping");
+
+shipping.data?.address; // this step's data, typed
+shipping.errors.address; // the message for that field, or undefined
+shipping.next({ address: "1 Main St" }); // typed by this step's schema
+```
+
+```ts framework="angular"
+const shipping = this.stepper().step("shipping");
+
+shipping.data?.address; // this step's data, typed
+shipping.errors.address; // the message for that field, or undefined
+shipping.next({ address: "1 Main St" }); // typed by this step's schema
+```
+
+```ts framework="lit"
+const shipping = this.stepper.value.step("shipping");
+
+shipping.data?.address; // this step's data, typed
+shipping.errors.address; // the message for that field, or undefined
+shipping.next({ address: "1 Main St" }); // typed by this step's schema
+```
+
+</FrameworkCode>
+
+| Member | Description |
+| --- | --- |
+| `step` | The step, with all its fields. |
+| `state` | `"pending"`, `"current"` or `"complete"`. |
+| `data` | What it holds, as it was typed. |
+| `output` | What its schema produced, while it is complete. |
+| `issues` | The issues of its last failed validation, until its data changes. |
+| `errors` | The first message of each field, by its path: `errors.email`, `errors["address.zip"]`, `errors["guests.0.name"]`. `errors[""]` is an issue about the value as a whole. Empty when there are none. |
+| `isPending` | A move is running, whichever step it started from. |
+| `next(data?)` | The stepper's `next`, for this step only: refused with `reason: "inactive"` when another step is the current one. |
+| `setData(data)` | Replaces its data. |
+| `validate()` | Checks its data without moving. |
+
+`stepper.next(data)` accepts the data of any step, because any of them may be
+the current one. `step(id).next(data)` only accepts that step's, and never
+writes it anywhere else.
+
+<FrameworkOnly is="react vue svelte solid">
+In the component of a step,
+[`useStep(id)`](/docs/v9/:framework/api/define-stepper#usestep) gives the same
+thing for the shared flow.
+</FrameworkOnly>
+
+<FrameworkOnly is="angular">
+In the component of a step,
+[`injectStep(id)`](/docs/v9/angular/api/define-stepper#injectstep) gives the
+same thing for the shared flow.
+</FrameworkOnly>
 
 ## Actions
 
 | Method | Description |
 | --- | --- |
 | `next(data?)` | Saves `data` for the current step, validates it and moves on. On a final step it finishes the flow. |
-| `prev()` | Goes back to the step the person came from, or to the previous step in the list. Never validates. |
+| `prev()` | Goes back to the step the person came from, or to the previous step in the path. Never validates. |
 | `goTo(id)` | Jumps to a step. Does not validate; `linear` and the guard apply. |
 | `validate(id?)` | Checks the data of a step, the current one by default, against its schema without moving. Resolves with the issues, or `undefined` when it is valid. |
 | `setData(id, data)` | Replaces the data of a step, right away. A complete step whose data changes is no longer complete. |
@@ -145,7 +207,8 @@ type Result =
 | --- | --- |
 | `invalid` | The step's schema rejected its data. `issues` says why. |
 | `guard` | Your guard returned `false`. |
-| `policy` | `linear` does not allow jumping to that step. |
+| `policy` | `linear` does not allow jumping to that step, or `when` leaves it out. |
+| `inactive` | `step(id).next()` was called while another step is the current one. |
 | `pending` | Another move is still running. |
 | `boundary` | `prev()` was called with nowhere to go back to. |
 | `finished` | `next()` was called after the flow finished. Any move to another step, a `setData` with a new value, `reset()` or `restore()` reopens it. |

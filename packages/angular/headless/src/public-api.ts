@@ -2,6 +2,7 @@
 // would declare `createStepper` and others that this entry does not have.
 export type {
 	Code,
+	FieldErrors,
 	Flow,
 	FlowData,
 	FlowOutput,
@@ -16,10 +17,13 @@ export type {
 	Snapshot,
 	StandardSchemaV1,
 	Step,
+	StepHandle,
 	StepOf,
 	Stepper,
 	StepState,
+	UniqueStepIds,
 } from "@stepperize/core";
+export { type } from "@stepperize/core";
 export {
 	type Definition,
 	defineStepper,

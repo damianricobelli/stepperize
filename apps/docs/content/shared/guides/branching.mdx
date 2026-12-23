@@ -1,5 +1,10 @@
-By default `next()` goes to the following step in the list. The `next` option
-changes that per step.
+By default `next()` goes to the following step in the list. Two options change
+that:
+
+- [`when`](#steps-that-only-apply-sometimes) says whether a step is part of the
+  flow at all. Use it for a step that some people do not need.
+- [`next`](#choosing-where-a-step-leads) says where a step leads. Use it for
+  different routes and different endings.
 
 <FrameworkOnly is="angular">
 On this page, `stepper` is the value of the signal `injectStepper()` returns:
@@ -17,6 +22,132 @@ export const signup = defineStepper([
   { id: "payment" },
 ]);
 ```
+
+## Steps that only apply sometimes
+
+`when` holds a condition per step. While it returns `false`, `null` or
+`undefined`, the step is not part of the flow.
+
+<FrameworkCode>
+
+```ts framework="react vue svelte solid"
+const stepper = signup.useStepper({
+  when: {
+    team: (data) => data.account?.type === "team",
+  },
+});
+```
+
+```ts framework="angular" title="signup.component.ts"
+export class Signup {
+  readonly stepper = signup.injectStepper({
+    when: {
+      team: (data) => data.account?.type === "team",
+    },
+  });
+}
+```
+
+```ts framework="lit" title="signup-steps.ts"
+class SignupSteps extends LitElement {
+  stepper = signup.controller(this, {
+    when: {
+      team: (data) => data.account?.type === "team",
+    },
+  });
+}
+```
+
+</FrameworkCode>
+
+`data` is the data of every step as it is right now, drafts included, so a
+step can appear while the person is still filling in the one before it. That
+data has not been validated: read it with `?.`. Steps without a condition are
+always part of the flow.
+
+While a step is left out:
+
+- `next()` and `prev()` pass over it, and `goTo` refuses it with
+  `reason: "policy"`.
+- It is not in [`stepper.path`](#the-path), so the primitives do not list it.
+- It is `pending` and has no entry in `output`, so `onFinish` never submits it.
+- Its data is kept: if the step applies again, it comes back filled in.
+
+A condition can also read something outside the flow, such as whether the
+person is signed in:
+
+<FrameworkCode>
+
+```tsx framework="react"
+const stepper = checkout.useStepper({
+  when: { login: () => !user },
+});
+```
+
+```ts framework="vue"
+const stepper = checkout.useStepper({
+  when: { login: () => !user.value },
+});
+```
+
+```ts framework="svelte"
+const stepper = checkout.useStepper({
+  when: { login: () => !session.user },
+});
+```
+
+```ts framework="solid"
+const stepper = checkout.useStepper({
+  when: { login: () => !user() },
+});
+```
+
+```ts framework="angular"
+readonly stepper = checkout.injectStepper({
+  when: { login: () => !this.user() },
+});
+```
+
+```ts framework="lit"
+stepper = checkout.controller(this, () => ({
+  when: { login: () => !this.user },
+}));
+```
+
+</FrameworkCode>
+
+<FrameworkOnly is="react">
+Conditions are read again on every render, like every other option.
+</FrameworkOnly>
+
+<FrameworkOnly is="vue svelte solid angular">
+What a condition reads is tracked: the path follows it when it changes.
+</FrameworkOnly>
+
+<FrameworkOnly is="lit">
+Conditions are read again before every render of the element.
+</FrameworkOnly>
+
+Conditions run often, so keep them cheap and free of side effects.
+
+### When the current step stops applying
+
+The step on screen is never taken away. It stays in the path until the person
+moves; `next()` then moves on without validating it or marking it complete. A
+flow that would start on a step that is left out starts on the nearest one that
+applies.
+
+In a [linear](/docs/v9/:framework/guides/navigation#linear-flows) flow, a step
+that starts to apply behind the person is not missed: `next()` goes to it
+before it finishes the flow.
+
+If a step stops applying while an async guard is deciding about it, `next()` and
+`prev()` go on to the one that applies and ask the guard about that one. `goTo`
+is refused with `policy`.
+
+## Choosing where a step leads
+
+`next` holds an entry per step.
 
 <FrameworkCode>
 
@@ -143,9 +274,12 @@ stepper = signup.controller(this, {
 
 `flow` already includes the data being saved by this `next()` call.
 
+`when` and `next` work together: if a branch leads to a step that `when` leaves
+out, the flow continues with the following step that applies.
+
 <FrameworkOnly is="react">
-Try it: pick "Just me" and the team step is skipped; Back returns the way you
-came.
+Try it: this one uses `when`. Pick "Just me" and the team step is gone, from the
+progress bar too; Back returns the way you came.
 
 <Preview>
 	<ConditionalOnboardingBlock />
@@ -241,7 +375,8 @@ it.
 ## isLast
 
 `stepper.isLast` is `true` when `next()` is certain to finish the flow: the
-step's entry is `null`, or it is the last step of the list and has no branch.
+step's entry is `null`, or it has no branch and no step after it applies. In a
+linear flow, no step before it can be incomplete either.
 Use it for the label of your button.
 
 <FrameworkCode>
@@ -284,52 +419,57 @@ html`
 
 </FrameworkCode>
 
-## Progress
+## The path
 
-`stepper.progress` is the position of the current step in the list, from `0` to
-`1`. With branches that skip steps it jumps accordingly. If you need progress
-along the path actually taken, count the completed steps instead:
+`stepper.path` lists the steps of the flow as things stand: `steps` without the
+ones `when` leaves out and the ones the answers skipped. `stepper.position` is
+where the current step is in it. They are what "Step 2 of 3" needs:
 
 <FrameworkCode>
 
-```ts framework="react lit"
-const done = stepper.steps.filter((step) => stepper.state(step.id) === "complete").length;
+```tsx framework="react solid"
+<p>
+  Step {stepper.position + 1} of {stepper.path.length}
+</p>
 ```
 
-```ts framework="vue"
-const done = computed(
-  () => stepper.steps.filter((step) => stepper.state(step.id) === "complete").length,
-);
+```vue framework="vue"
+<template>
+  <p>Step {{ stepper.position + 1 }} of {{ stepper.path.length }}</p>
+</template>
 ```
 
-```ts framework="svelte"
-const done = $derived(stepper.steps.filter((step) => stepper.state(step.id) === "complete").length);
+```svelte framework="svelte"
+<p>Step {stepper.position + 1} of {stepper.path.length}</p>
 ```
 
-```ts framework="solid"
-const done = createMemo(
-  () => stepper.steps.filter((step) => stepper.state(step.id) === "complete").length,
-);
+```html framework="angular"
+<p>Step {{ stepper().position + 1 }} of {{ stepper().path.length }}</p>
 ```
 
-```ts framework="angular"
-readonly done = computed(() => {
-  const stepper = this.stepper();
-  return stepper.steps.filter((step) => stepper.state(step.id) === "complete").length;
-});
+```ts framework="lit"
+html`<p>Step ${stepper.position + 1} of ${stepper.path.length}</p>`;
 ```
 
 </FrameworkCode>
 
-<FrameworkOnly is="react">
-It is computed on every render, which is when the flow changes.
+`stepper.progress` is that position from `0` to `1`: `1` means the last step of
+the path, whichever ending it is.
+
+A `next` branch counts once its step was validated. Until then nobody knows
+where it leads, so every step after it stays in the path. A condition in `when`
+is always known, which is why it suits steps that come and go better.
+
+`stepper.steps` and `stepper.index` do not change: they are the whole
+definition, and the position in it. In a flow without `when` and `next`, `path`
+is the same array as `steps`.
+
+<FrameworkOnly is="react vue svelte solid">
+`Stepper.List` renders the path when it renders the items for you. An `Item`
+you write yourself for a step that is not in it gets `hidden`.
 </FrameworkOnly>
 
-<FrameworkOnly is="lit">
-Compute it in `render()`, which runs whenever the flow changes.
-</FrameworkOnly>
-
-<FrameworkOnly is="solid">
-A memo, not a plain `const`: a component runs once, and the memo is what
-follows the flow.
+<FrameworkOnly is="angular lit">
+Render an item for every step of the definition, as always: the primitives hide
+the items of the steps that are not in the path.
 </FrameworkOnly>

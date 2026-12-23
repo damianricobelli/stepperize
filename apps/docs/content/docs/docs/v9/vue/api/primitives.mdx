@@ -56,7 +56,7 @@ Renders an `ol`.
 
 | Slot | Props | Description |
 | --- | --- | --- |
-| `item` | `{ step, index }` | Rendered once per step; items inside it need no `step` prop. |
+| `item` | `{ step, index }` | Rendered for each step of [`path`](/docs/v9/vue/guides/branching#the-path), with its position there; items inside it need no `step` prop. |
 | `default` | | Used when there is no `item` slot: write the items yourself. With `as-child`, your element, which the `item` slot fills. |
 
 ## Item
@@ -70,6 +70,9 @@ Renders an `li`.
 | Slot | Props | Description |
 | --- | --- | --- |
 | `default` | The [item](#useitem) | `v-slot="item"`. |
+
+An item you write for a step that is not in the
+[path](/docs/v9/vue/guides/branching#the-path) is `hidden`.
 
 ## Trigger
 
@@ -141,7 +144,9 @@ move yourself.
 | Field | Type | Description |
 | --- | --- | --- |
 | `step` | `Step` | The step, with all its fields. |
-| `index` | `number` | Its position. |
+| `index` | `number` | Its position in `steps`. |
+| `position` | `number` | Its position in [`path`](/docs/v9/vue/guides/branching#the-path), or `-1` when it is not in it. |
+| `total` | `number` | How many steps `path` has. |
 | `state` | `"pending" \| "current" \| "complete"` | |
 | `invalid` | `boolean` | Its last validation failed and its data has not changed since. |
 | `disabled` | `boolean` | `goTo` would be refused right now. |

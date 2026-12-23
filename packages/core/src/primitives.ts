@@ -56,7 +56,12 @@ export const DEFAULT_LABEL = "Stepper";
 /** What a binding exposes for the enclosing Item. */
 export type ItemValue<S extends readonly Step[] = readonly Step[]> = {
 	step: S[number];
+	/** Position in `steps`. */
 	index: number;
+	/** Position in the flow's `path`, for numbering: `position + 1` of `total`. `-1` when the path skips it. */
+	position: number;
+	/** How many steps the flow's `path` has. */
+	total: number;
 	state: StepState;
 	/** Its last validation failed and its data has not changed since. */
 	invalid: boolean;
@@ -77,6 +82,7 @@ export type Attrs = Record<string, string | number | boolean | undefined>;
 export const OPTION_KEYS = [
 	"linear",
 	"next",
+	"when",
 	"guard",
 	"onChange",
 	"onFinish",
@@ -152,14 +158,22 @@ const STATES: StepState[] = ["pending", "complete", "current"];
 /**
  * Everything an Item and its Trigger show, packed into a number so a plain
  * equality check tells whether anything changed: bits 0-1 state, 2 reachable,
- * 3 invalid, 4 a move is running.
+ * 3 invalid, 4 a move is running, 5-16 its place in the path from 1 (0: not in
+ * it), 17-28 the length of the path.
  */
 export const itemBits = <S extends readonly Step[]>(s: Stepper<S>, id: Id<S>) =>
-	STATES.indexOf(s.state(id)) | (s.canGoTo(id) ? 4 : 0) | (s.issues(id) ? 8 : 0) | (s.isPending ? 16 : 0);
+	STATES.indexOf(s.state(id)) |
+	(s.canGoTo(id) ? 4 : 0) |
+	(s.issues(id) ? 8 : 0) |
+	(s.isPending ? 16 : 0) |
+	((s.path.findIndex((step) => step.id === id) + 1) << 5) |
+	(s.path.length << 17);
 
 export const itemValue = <S extends readonly Step[]>(step: S[number], index: number, bits: number): ItemValue<S> => ({
 	step,
 	index,
+	position: ((bits >> 5) & 4095) - 1,
+	total: bits >> 17,
 	state: STATES[bits & 3],
 	invalid: !!(bits & 8),
 	disabled: !(bits & 4),
@@ -171,7 +185,9 @@ export const statusBits = <S extends readonly Step[]>(s: Stepper<S>) => (s.isPen
 
 /** bit 0: there is somewhere to go; bit 1: a move is running; bit 2: the flow finished, so `next()` has nothing to do. */
 export const navBits = <S extends readonly Step[]>(s: Stepper<S>, dir: "next" | "prev") =>
-	(dir === "next" || s.index > 0 || s.snapshot().history.length ? 1 : 0) |
+	(dir === "next" || s.position > 0 || s.snapshot().history.some((id) => s.path.some((step) => step.id === id))
+		? 1
+		: 0) |
 	(s.isPending ? 2 : 0) |
 	(dir === "next" && s.isFinished ? 4 : 0);
 
@@ -216,6 +232,8 @@ export function itemAttrs(item: ItemValue, inTablist: boolean, ui?: Ui): Attrs {
 		"data-state": item.state,
 		"data-invalid": flag(item.invalid),
 		"data-disabled": flag(item.disabled),
+		// A step the path skips is not one of the steps shown. It comes back if the answers change.
+		hidden: item.position < 0 || undefined,
 		// A tablist owns its tabs directly: the <li> must not expose a listitem in between.
 		role: inTablist ? "presentation" : undefined,
 		"aria-current": display && item.state === "current" ? "step" : undefined,
@@ -265,7 +283,7 @@ export function triggerAttrs(
 					tabindex: current && !disabled ? 0 : -1,
 					"aria-selected": current ? "true" : "false",
 					"aria-controls": panelId(ui, id),
-					"aria-posinset": item.index + 1,
+					"aria-posinset": item.position + 1 || undefined,
 					"aria-setsize": total,
 				}
 			: {}),
@@ -338,6 +356,10 @@ const KEYS: Record<string, [horizontal: number, vertical: number]> = {
 	ArrowUp: [0, -1],
 };
 
+/** In an Item that is not shown, by attribute or (Angular) by inline style: a step the path skips. */
+const skipped = (tab: HTMLElement) =>
+	!!tab.closest("[hidden]") || tab.closest<HTMLElement>('[data-component="stepper-item"]')?.style.display === "none";
+
 /**
  * Arrow keys, Home and End move focus between the tabs of a List; Enter and
  * Space press the focused tab, as for any button. Call it after the caller's own handler.
@@ -371,7 +393,7 @@ export function onListKeydown<S extends readonly Step[]>(
 	const tabs = Array.from(list.querySelectorAll<HTMLElement>('[role="tab"]')).filter(
 		(tab) =>
 			tab.closest('[data-component="stepper-list"]') === list &&
-			(tab === target || !(tab as HTMLButtonElement).disabled),
+			(tab === target || !((tab as HTMLButtonElement).disabled || skipped(tab))),
 	);
 	const from = tabs.indexOf(target);
 	if (from === -1) return;

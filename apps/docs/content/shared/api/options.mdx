@@ -30,6 +30,7 @@ The same options are accepted by `defineStepper` (as defaults),
 | Option | Type | Description |
 | --- | --- | --- |
 | [`linear`](#linear) | `boolean` | Only move forward through `next()`. Default `false`. |
+| [`when`](#when) | `object` | Which steps are part of the flow. |
 | [`next`](#next) | `object` | Where each step leads. |
 | [`guard`](#guard) | `function` | Runs before every move and can refuse it. |
 | [`snapshot`](#snapshot) | `Partial<Snapshot>` | Where the flow starts. Read once. |
@@ -183,6 +184,25 @@ Without `linear`, any step can be opened at any time.
 
 See [Linear flows](/docs/v9/:framework/guides/navigation#linear-flows).
 
+## when
+
+A map from step id to a condition. See
+[Steps that only apply sometimes](/docs/v9/:framework/guides/branching#steps-that-only-apply-sometimes).
+
+```ts
+when: {
+  team: (data) => data.account?.type === "team",
+}
+```
+
+The function receives the data of every step as it is now, drafts included. A
+step whose condition returns `false`, `null` or `undefined` is left out:
+`next()` and `prev()` pass over it, `goTo` is refused, and it is not in
+[`path`](/docs/v9/:framework/guides/branching#the-path) or `output`. Its data is
+kept. A step without a condition is always part of the flow.
+
+It runs often: keep it cheap and free of side effects.
+
 ## next
 
 A map from step id to where it leads. See
@@ -289,7 +309,7 @@ typing.
 
 ## onFinish
 
-Called once when `next()` completes a final step: the last step of the list, a
+Called once when `next()` completes a final step: the last step that applies, a
 step whose `next` entry is `null`, or a branch that returned `null`.
 
 ```ts
@@ -323,6 +343,7 @@ Called with the id of the step the flow is on when it cannot follow `step`:
 
 - the value is not a step of the definition,
 - a linear flow does not allow that step yet,
+- `when` leaves that step out,
 - the guard refused the move,
 - or another move was still running.
 

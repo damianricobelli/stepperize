@@ -1,6 +1,6 @@
-import type { Step, StepState } from "@stepperize/core";
+import type { Id, Step, Stepper } from "@stepperize/core";
 import { fail } from "@stepperize/core";
-import { onListKeydown } from "@stepperize/core/primitives";
+import { itemBits, itemValue, onListKeydown } from "@stepperize/core/primitives";
 import React from "react";
 import type { Scope } from "../definition";
 import { useCommitEffect } from "../definition";
@@ -21,11 +21,17 @@ import type { Component, ItemProps, ItemValue, ListProps } from "./types";
 const TablistContext = React.createContext(false);
 
 export function createList<S extends readonly Step[]>(scope: Scope<S>): Component<ListProps<S>> {
+	const path = (s: Stepper<S>) => s.path;
+	const nothing = () => undefined;
 	return primitive<ListProps<S>, HTMLOListElement>("List", (props, forwardedRef) => {
 		const ui = useUi();
 		const { orientation = ui.orientation, render, children, onKeyDown, ...rest } = props;
-		// Never read while rendering, so List never re-renders on navigation.
 		const flow = scope.useShared();
+		// The same array until the path changes, so List does not re-render on navigation.
+		const steps = scope.useSelect<readonly S[number][] | undefined>(
+			flow,
+			typeof children === "function" ? path : nothing,
+		);
 		const ref = useDevRef("List", render, forwardedRef);
 
 		// Arrow keys, Home and End move focus only (manual activation); Enter and Space press the tab.
@@ -52,8 +58,8 @@ export function createList<S extends readonly Step[]>(scope: Scope<S>): Componen
 			onKeyDown: handleKeyDown,
 			children:
 				typeof children === "function"
-					? scope.steps.map((step, index) => (
-							<IndexContext.Provider key={step.id} value={index}>
+					? steps?.map((step, index) => (
+							<IndexContext.Provider key={step.id} value={scope.positions.get(step.id) ?? -1}>
 								{children(step, index)}
 							</IndexContext.Provider>
 						))
@@ -62,8 +68,6 @@ export function createList<S extends readonly Step[]>(scope: Scope<S>): Componen
 		return <TablistContext.Provider value={ui.tabs}>{element("ol", domProps, render)}</TablistContext.Provider>;
 	});
 }
-
-const STATES: StepState[] = ["pending", "complete", "current"];
 
 export function createItem<S extends readonly Step[]>(scope: Scope<S>): Component<ItemProps<S>> {
 	return primitive<ItemProps<S>, HTMLLIElement>("Item", (props, forwardedRef) => {
@@ -85,26 +89,9 @@ export function createItem<S extends readonly Step[]>(scope: Scope<S>): Componen
 		}
 
 		// One subscription per item, its trigger included, packed into a number so `Object.is`
-		// is the equality check: bits 0-1 state, 2 reachable, 3 invalid, 4 a move is running.
-		const bits = scope.useSelect(
-			flow,
-			(s) =>
-				STATES.indexOf(s.state(step.id)) |
-				(s.canGoTo(step.id) ? 4 : 0) |
-				(s.issues(step.id) ? 8 : 0) |
-				(s.isPending ? 16 : 0),
-		);
-		const value = React.useMemo<ItemValue>(
-			() => ({
-				step,
-				index,
-				state: STATES[bits & 3],
-				invalid: !!(bits & 8),
-				disabled: !(bits & 4),
-				pending: !!(bits & 16),
-			}),
-			[step, index, bits],
-		);
+		// is the equality check.
+		const bits = scope.useSelect(flow, (s) => itemBits(s, step.id as Id<S>));
+		const value = React.useMemo<ItemValue>(() => itemValue(step, index, bits), [step, index, bits]);
 
 		// How many Descriptions this Item holds. Assumed until the first commit says otherwise, so server
 		// HTML and hydration agree for the usual markup; a Description's own effect runs before this one.
@@ -128,6 +115,8 @@ export function createItem<S extends readonly Step[]>(scope: Scope<S>): Componen
 			"data-state": value.state,
 			"data-invalid": value.invalid ? "" : undefined,
 			"data-disabled": value.disabled ? "" : undefined,
+			// A step the path skips is not one of the steps shown.
+			hidden: value.position < 0 || undefined,
 			// A tablist owns its tabs directly: the <li> must not expose a listitem in between.
 			role: inTablist ? ("presentation" as const) : undefined,
 			...rest,

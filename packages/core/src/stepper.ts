@@ -10,7 +10,9 @@ import type {
 	Result,
 	Snapshot,
 	Step,
+	StepHandle,
 	Stepper,
+	UniqueStepIds,
 } from "./types";
 
 type State<S extends readonly Step[]> = {
@@ -46,6 +48,49 @@ function index(steps: readonly Step[]) {
 	return positions;
 }
 
+/**
+ * Which steps `when` keeps, as one character per step: "1" or "0". Empty when
+ * there are no conditions. For bindings: read inside a reactive computation, it
+ * follows whatever the conditions read.
+ */
+export function included<S extends readonly Step[]>(steps: S, when: Options<S>["when"], data: FlowData<S>): string {
+	if (!when) return "";
+	let key = "";
+	for (const step of steps) {
+		const test = when[step.id as Id<S>];
+		key += !test || test(data) ? "1" : "0";
+	}
+	return key;
+}
+
+/** For bindings: the same conditions, each one run by `untrack`, so the flow never subscribes its caller to them. */
+export function untrackWhen<S extends readonly Step[]>(
+	when: Options<S>["when"],
+	untrack: <T>(read: () => T) => T,
+): Options<S>["when"] {
+	if (!when) return when;
+	const result: Record<string, unknown> = {};
+	for (const id in when) {
+		const test = when[id as Id<S>];
+		if (test) result[id] = (data: FlowData<S>) => untrack(() => test(data));
+	}
+	return result as Options<S>["when"];
+}
+
+/** No prototype, here and in `byField`: a field may be called "constructor". */
+const NO_ERRORS: Record<string, string> = Object.freeze(Object.create(null));
+
+/** The first message of each field, by its path. */
+function byField(issues: ReadonlyArray<Issue> | undefined): Record<string, string> {
+	if (!issues) return NO_ERRORS;
+	const errors: Record<string, string> = Object.create(null);
+	for (const { path = [], message } of issues) {
+		const field = path.map((part) => String(typeof part === "object" ? part.key : part)).join(".");
+		errors[field] ??= message;
+	}
+	return errors;
+}
+
 /** A running move. The `AbortController` only exists when a guard was handed its signal. */
 type Move = {
 	cancelled?: boolean;
@@ -63,15 +108,40 @@ type Move = {
  * await flow.next({ items: 2 });
  * flow.current.id; // "payment"
  */
+export function createStepper<const S extends readonly Step[] & UniqueStepIds<S>>(
+	steps: S,
+	options?: Options<S>,
+): Flow<S>;
 export function createStepper<const S extends readonly Step[]>(steps: S, options: Options<S> = {}): Flow<S> {
 	type I = Id<S>;
 	const positions = index(steps);
 	const position = (id: string) => positions.get(id) ?? fail("SZ102", `Step "${id}" not found.`);
 	const known = (id: unknown): id is I => positions.has(id as string);
 
+	/** The steps `when` keeps for this data: see `included`. */
+	const keep = (data: FlowData<S>) => included(steps, options.when, data);
+	const kept = (at: number, key: string) => key[at] !== "0";
+	/**
+	 * The first step from `at` on that is part of the flow, or `null` at its end.
+	 * A step left out hands over to the one after it, unless it is an ending.
+	 */
+	function onward(at: number, key: string): number | null {
+		for (let to = at; to < steps.length; to++) {
+			if (kept(to, key)) return to;
+			if (options.next?.[steps[to].id as I] === null) return null;
+		}
+		return null;
+	}
+	/** The closest step before `at` that is part of the flow. */
+	function before(at: number, key: string): number | undefined {
+		for (let to = at - 1; to >= 0; to--) if (kept(to, key)) return to;
+	}
+	/** Where a flow told to start at `at` starts: the closest step that is part of it. */
+	const settle = (at: number, key: string) => onward(at, key) ?? before(at, key) ?? at;
+
 	/** Saved snapshots can outlive the flow that wrote them: drop what no longer exists. */
 	const read = (snapshot: Partial<Snapshot<S>> = {}): State<S> => ({
-		index: positions.get(snapshot.step as string) ?? 0,
+		index: settle(positions.get(snapshot.step as string) ?? 0, keep(snapshot.data ?? {})),
 		history: (snapshot.history ?? []).filter(known),
 		data: { ...snapshot.data },
 		complete: (snapshot.complete ?? []).filter(known),
@@ -86,7 +156,8 @@ export function createStepper<const S extends readonly Step[]>(steps: S, options
 	let state = read(initial);
 
 	/** `linear`: completed steps can be revisited; everything else is reached through `next()`. */
-	const allowed = (id: I, at = state) => !options.linear || steps[at.index].id === id || at.complete.includes(id);
+	const allowed = (id: I, at = state, key = keep(at.data)) =>
+		steps[at.index].id === id || (kept(position(id), key) && (!options.linear || at.complete.includes(id)));
 
 	// `step` wins over the snapshot when the policy allows it: a deep link cannot skip validation.
 	if (known(options.step) && allowed(options.step)) state = { ...state, index: position(options.step) };
@@ -161,15 +232,24 @@ export function createStepper<const S extends readonly Step[]>(steps: S, options
 	}
 
 	/**
-	 * The steps the answers lead through, from the first step along `next`. A
-	 * branch runs on its step's output, so a branching step without one (not
-	 * validated yet, or restored) leaves the rest unknown: `undefined`, and no
-	 * step counts as off the path.
+	 * The steps the answers lead through, from the first step along `next` and
+	 * `when`. A branch runs on its step's output, so a branching step without one
+	 * (not validated yet, or restored) leaves the rest unknown: `undefined`, and
+	 * no step counts as off the path.
+	 *
+	 * With `walk` (the steps walked so far, and the complete ones) there is always
+	 * an answer: where the flow went from that step if it was completed, or else
+	 * every step after it. A jump out of an unanswered step answers nothing.
 	 */
-	function path(output: FlowOutput<S>, data: FlowData<S>): Set<I> | undefined {
+	function route(
+		output: FlowOutput<S>,
+		data: FlowData<S>,
+		key: string,
+		walk?: { trail: readonly I[]; complete: readonly I[] },
+	): Set<I> | undefined {
 		const on = new Set<I>();
-		let at: number | null = 0;
-		while (at !== null && at < steps.length) {
+		let at = onward(0, key);
+		while (at !== null) {
 			const id: I = steps[at].id;
 			// A branch back to an earlier step closes a loop: the whole path has been walked.
 			if (on.has(id)) break;
@@ -177,15 +257,66 @@ export function createStepper<const S extends readonly Step[]>(steps: S, options
 			const branch: ((data: never, flow: FlowData<S>) => I | null) | null | undefined = options.next?.[id];
 			if (branch === null) break;
 			if (!branch) {
-				at++;
+				at = onward(at + 1, key);
 				continue;
 			}
-			if (!(id in output)) return undefined;
-			const to: I | null = branch(output[id] as never, data);
-			at = to == null ? null : position(to);
+			if (id in output) {
+				try {
+					const to: I | null = branch(output[id] as never, data);
+					at = to == null ? null : onward(position(to), key);
+					continue;
+				} catch (error) {
+					// A move reports it. Rendering the path must not: treat the branch as unanswered.
+					if (!walk) throw error;
+				}
+			}
+			if (!walk) return undefined;
+			const { trail, complete } = walk;
+			const walked = complete.includes(id) ? trail.lastIndexOf(id) : -1;
+			if (walked !== -1 && walked < trail.length - 1) {
+				at = onward(position(trail[walked + 1]), key);
+				continue;
+			}
+			const from = position(id);
+			for (const [rest, step] of steps.entries()) if (rest > from && kept(rest, key)) on.add(step.id);
+			break;
 		}
 		return on;
 	}
+
+	/** The last path shown, handed out again while its steps are the same. */
+	let shown: readonly S[number][] = steps;
+	function pathOf(at: State<S>, key: string): readonly S[number][] {
+		if (!options.next && !key) {
+			shown = steps;
+			return shown;
+		}
+		const current: I = steps[at.index].id;
+		const on = route(at.output, at.data, key, {
+			trail: [...at.history, current],
+			complete: at.complete,
+		}) as Set<I>;
+		const path = [...on].map((id) => steps[position(id)]);
+		// The step on screen stays until the user moves, even one the answers no longer lead through.
+		if (!on.has(current)) {
+			const after = path.findIndex((step) => position(step.id) > at.index);
+			path.splice(after === -1 ? path.length : after, 0, steps[at.index]);
+		}
+		if (path.length !== shown.length || path.some((step, index) => step !== shown[index])) shown = path;
+		return shown;
+	}
+
+	/**
+	 * `linear` only: a step of the path behind the user that is not complete: it
+	 * joined late, another answer leads through it, or its data was changed from a
+	 * later step. `next()` goes there instead of finishing without it.
+	 */
+	const missed = (path: Iterable<I>, complete: readonly I[], current: I): I | undefined => {
+		if (options.linear) for (const id of path) if (id !== current && !complete.includes(id)) return id;
+	};
+
+	/** Where a move leads: a position, `null` to finish, or `undefined` when there is no longer anywhere to go. */
+	type Target = (output: unknown, data: FlowData<S>, key: string) => number | null | undefined;
 
 	/**
 	 * Every move goes through here: optional validation, the guard, then one commit.
@@ -196,7 +327,7 @@ export function createStepper<const S extends readonly Step[]>(steps: S, options
 	 */
 	function move(
 		direction: GuardContext<S>["direction"],
-		target: (output: unknown, data: FlowData<S>) => number | null,
+		target: Target,
 		validate = false,
 		...write: [value?: unknown]
 	): Promise<Result<S>> {
@@ -217,7 +348,7 @@ export function createStepper<const S extends readonly Step[]>(steps: S, options
 	async function run(
 		self: Move,
 		direction: GuardContext<S>["direction"],
-		target: (output: unknown, data: FlowData<S>) => number | null,
+		target: Target,
 		validate = false,
 		...write: [value?: unknown]
 	): Promise<Result<S>> {
@@ -235,6 +366,8 @@ export function createStepper<const S extends readonly Step[]>(steps: S, options
 		try {
 			const value = merge()[id];
 			let output: unknown = value;
+			// A step `when` left out while it was on screen has nothing to complete: `next()` only moves on.
+			const completes = validate && kept(from, keep(merge()));
 			const outputs: FlowOutput<S> = {};
 			/** Keep the rejected draft and its issues together, so the UI can show both. */
 			const reject = (step: I, judged: unknown, issues: ReadonlyArray<Issue>): Result<S> => {
@@ -246,27 +379,42 @@ export function createStepper<const S extends readonly Step[]>(steps: S, options
 				});
 				return { accepted: false, reason: "invalid", issues };
 			};
-			if (validate) {
+			if (completes) {
 				let checked = check(id, value);
 				if (isPromise(checked)) checked = await wait(checked);
 				if (self.cancelled) return { accepted: false, reason: "cancelled" };
 				if (checked.issues) return reject(id, value, checked.issues);
 				output = checked.value;
 			}
-			const to = target(output, merge());
-			if (validate && to === null) {
-				// Steps completed in an earlier session came back without their output: validate them once more.
-				for (const done of state.complete) {
-					if (done === id || done in state.output) continue;
-					let checked = check(done, state.data[done]);
-					if (isPromise(checked)) checked = await wait(checked);
-					if (self.cancelled) return { accepted: false, reason: "cancelled" };
-					if (checked.issues) return reject(done, state.data[done], checked.issues);
-					outputs[done] = checked.value as never;
+			let to: number | null;
+			/** Destinations the guard has allowed. */
+			const asked = new Set<number | null>();
+			// Usually one round. When `when` changes its mind while the guard is waiting, the move is
+			// aimed again, and the guard is asked about the new destination.
+			for (;;) {
+				const key = keep(merge());
+				const aim = target(output, merge(), key);
+				if (aim === undefined) return { accepted: false, reason: direction === "goTo" ? "policy" : "boundary" };
+				to = aim;
+				if (validate && to === null) {
+					// Steps completed in an earlier session came back without their output: validate them once more.
+					for (const done of state.complete) {
+						if (done === id || done in state.output || done in outputs || !kept(position(done), key)) continue;
+						let checked = check(done, state.data[done]);
+						if (isPromise(checked)) checked = await wait(checked);
+						if (self.cancelled) return { accepted: false, reason: "cancelled" };
+						if (checked.issues) return reject(done, state.data[done], checked.issues);
+						outputs[done] = checked.value as never;
+					}
+					const data = merge();
+					const all = { ...state.output, ...outputs, ...(completes ? { [id]: output } : {}) };
+					const walk = { trail: [...state.history, id], complete: state.complete };
+					const back = missed(route(all, data, keep(data), walk) ?? [], state.complete, id);
+					if (back !== undefined) to = position(back);
 				}
-			}
-			if (options.guard) {
-				self.controller = new AbortController();
+				if (!options.guard || asked.has(to)) break;
+				asked.add(to);
+				self.controller ??= new AbortController();
 				let allowed = options.guard({
 					from: steps[from],
 					to: to === null ? null : steps[to],
@@ -277,18 +425,23 @@ export function createStepper<const S extends readonly Step[]>(steps: S, options
 				if (isPromise(allowed)) allowed = await wait(allowed);
 				if (self.cancelled) return { accepted: false, reason: "cancelled" };
 				if (allowed === false) return { accepted: false, reason: "guard" };
+				if (keep(merge()) === key) break;
 			}
 
 			const data = merge();
 			const back = to === null ? -1 : state.history.lastIndexOf(steps[to].id);
-			let all: FlowOutput<S> = validate ? { ...state.output, ...outputs, [id]: output } : state.output;
-			let complete = validate && !state.complete.includes(id) ? [...state.complete, id] : state.complete;
+			let all: FlowOutput<S> = validate
+				? { ...state.output, ...outputs, ...(completes ? { [id]: output } : {}) }
+				: state.output;
+			let complete = completes && !state.complete.includes(id) ? [...state.complete, id] : state.complete;
 			// A new answer can send the flow another way. The steps it no longer leads through stop being
 			// complete and leave the output, so `onFinish` never submits them, but keep their data: going
 			// back that way finds them filled in.
-			const on = validate ? path(all, data) : undefined;
-			if (on && complete.some((done) => !on.has(done))) {
-				complete = complete.filter((done) => on.has(done));
+			const key = keep(data);
+			const on = validate ? route(all, data, key) : undefined;
+			const leads = (done: I) => (on ? on.has(done) : kept(position(done), key));
+			if (validate && !complete.every(leads)) {
+				complete = complete.filter(leads);
 				const kept: FlowOutput<S> = {};
 				for (const done of complete) if (done in all) kept[done] = all[done];
 				all = kept;
@@ -300,9 +453,11 @@ export function createStepper<const S extends readonly Step[]>(steps: S, options
 				history:
 					back !== -1
 						? state.history.slice(0, back)
-						: to === null || direction === "prev"
-							? state.history
-							: [...state.history, id],
+						: direction === "prev"
+							? []
+							: to === null
+								? state.history
+								: [...state.history, id],
 				data,
 				complete,
 				output: all,
@@ -336,27 +491,36 @@ export function createStepper<const S extends readonly Step[]>(steps: S, options
 				? Promise.resolve({ accepted: false, reason: "finished" })
 				: move(
 						"next",
-						(output, all) => {
-							const id: I = steps[state.index].id;
-							const branch = options.next?.[id];
+						(output, all, key) => {
+							const { index } = state;
+							const branch = options.next?.[steps[index].id as I];
+							// Left out by `when`: there is no output to branch on.
+							if (!kept(index, key)) return onward(index, key);
 							// A `null` entry, or a branch that returns `null`, ends the flow at this step.
-							const to = branch === null ? null : branch ? branch(output as never, all) : steps[state.index + 1]?.id;
-							return to == null ? null : position(to);
+							if (branch === null) return null;
+							if (!branch) return onward(index + 1, key);
+							const to = branch(output as never, all);
+							return to == null ? null : onward(position(to), key);
 						},
 						true,
 						...data,
 					),
 		// Not `async`: returning `move()` from an async function would cost extra microtasks per move.
 		prev: (): Promise<Result<S>> => {
-			const to = state.history.at(-1) ?? steps[state.index - 1]?.id;
-			return to === undefined
+			const target = (key: string) => {
+				const walked = state.history.filter((id) => kept(position(id), key)).at(-1);
+				return walked === undefined ? before(state.index, key) : position(walked);
+			};
+			return target(keep(state.data)) === undefined
 				? Promise.resolve({ accepted: false, reason: "boundary" })
-				: move("prev", () => position(to));
+				: move("prev", (_output, _data, key) => target(key));
 		},
 		goTo: (id: I): Promise<Result<S>> => {
 			const to = position(id);
 			if (to === state.index) return Promise.resolve({ accepted: true, to: id, data: state.data });
-			return allowed(id) ? move("goTo", () => to) : Promise.resolve({ accepted: false, reason: "policy" });
+			return allowed(id)
+				? move("goTo", (_output, _data, key) => (kept(to, key) ? to : undefined))
+				: Promise.resolve({ accepted: false, reason: "policy" });
 		},
 		setData: (id: I, data: unknown) => {
 			position(id);
@@ -376,6 +540,42 @@ export function createStepper<const S extends readonly Step[]>(steps: S, options
 		snapshot,
 	};
 
+	/** The actions of a step's handle never change. Its state does: the last one is handed out while it holds. */
+	const bound = new Map<I, Pick<StepHandle<S, I>, "next" | "setData" | "validate">>();
+	const handles = new Map<I, StepHandle<S, I>>();
+	function handle(id: I, now: Omit<StepHandle<S, I>, "errors" | "next" | "setData" | "validate">): StepHandle<S, I> {
+		const last = handles.get(id);
+		if (last && (Object.keys(now) as (keyof typeof now)[]).every((key) => Object.is(last[key], now[key]))) return last;
+		let own = bound.get(id);
+		if (!own) {
+			own = {
+				next: (...data) =>
+					steps[state.index].id === id
+						? actions.next(...data)
+						: Promise.resolve({ accepted: false, reason: "inactive" }),
+				setData: (data) => actions.setData(id, data),
+				validate: () => actions.validate(id),
+			};
+			bound.set(id, own);
+		}
+		const next = { ...now, errors: byField(now.issues), ...own } as StepHandle<S, I>;
+		handles.set(id, next);
+		return next;
+	}
+
+	/** `output` without the steps `when` leaves out now. The same object while neither changes. */
+	let trimmed: { from: FlowOutput<S>; key: string; output: FlowOutput<S> } | undefined;
+	function outputOf(output: FlowOutput<S>, key: string): FlowOutput<S> {
+		const ids = Object.keys(output) as I[];
+		if (ids.every((id) => kept(position(id), key))) return output;
+		if (trimmed?.from !== output || trimmed.key !== key) {
+			const rest: FlowOutput<S> = {};
+			for (const id of ids) if (kept(position(id), key)) rest[id] = output[id];
+			trimmed = { from: output, key, output: rest };
+		}
+		return trimmed.output;
+	}
+
 	/** Follow `options.step`. When it cannot be followed, `onInvalidStep` says where the flow really is. */
 	function follow() {
 		const want = options.step;
@@ -385,6 +585,8 @@ export function createStepper<const S extends readonly Step[]>(steps: S, options
 		else restate();
 	}
 
+	/** What `when` kept for the view on hand. */
+	let viewKey = "";
 	// Every subscriber reads the view on every change: keep the hot path a one-liner the engine can inline.
 	const get = (): Stepper<S> => view ?? build();
 	function build(): Stepper<S> {
@@ -392,29 +594,64 @@ export function createStepper<const S extends readonly Step[]>(steps: S, options
 		const at = state;
 		const { index, data, complete, issues, pending } = at;
 		const current = steps[index];
+		const key = keep(data);
+		const path = pathOf(at, key);
+		const place = path.indexOf(current);
+		const output = outputOf(at.output, key);
+		const entry = options.next?.[current.id as I];
+		const ends = kept(index, key)
+			? entry === null || (!entry && onward(index + 1, key) === null)
+			: onward(index, key) === null;
+		viewKey = key;
+		const stateOf = (id: I) =>
+			id === current.id ? "current" : complete.includes(id) && kept(position(id), key) ? "complete" : "pending";
+		const issuesOf = (id: I = current.id) => {
+			const entry = issues[id];
+			return entry && Object.is(entry.value, data[id]) ? entry.issues : undefined;
+		};
 		view = {
 			...actions,
 			steps,
 			current,
 			index,
-			isFirst: !index,
+			path,
+			position: place,
+			isFirst: !place,
 			isLinear: !!options.linear,
 			isLast:
-				options.next?.[current.id as I] === null || (index === steps.length - 1 && !options.next?.[current.id as I]),
-			progress: steps.length > 1 ? index / (steps.length - 1) : 1,
+				ends &&
+				missed(
+					path.map((step) => step.id),
+					complete,
+					current.id,
+				) === undefined,
+			progress: path.length > 1 ? place / (path.length - 1) : 1,
 			data,
-			output: at.output,
+			output,
 			isPending: pending,
 			isFinished: at.finished,
-			state: (id) => (id === current.id ? "current" : complete.includes(id) ? "complete" : "pending"),
-			issues: (id = current.id) => {
-				const entry = issues[id];
-				return entry && Object.is(entry.value, data[id]) ? entry.issues : undefined;
-			},
-			canGoTo: (id) => !pending && positions.has(id) && allowed(id, at),
+			state: stateOf,
+			issues: issuesOf,
+			canGoTo: (id) => !pending && positions.has(id) && allowed(id, at, key),
+			step: <T extends I>(id: T) =>
+				handle(id, {
+					step: steps[position(id)] as never,
+					state: stateOf(id),
+					data: data[id],
+					output: output[id],
+					issues: issuesOf(id),
+					isPending: pending,
+				}) as unknown as StepHandle<S, T>,
 			match: (handlers) => handlers[current.id as I](current as never, data[current.id as I]),
 		};
 		return view;
+	}
+
+	/** Whether the options now lead through other steps than the ones a view shows. */
+	function moved({ path }: Stepper<S>) {
+		if (!options.when && !options.next && !viewKey) return path !== steps;
+		const key = keep(state.data);
+		return key !== viewKey || pathOf(state, key) !== path;
 	}
 
 	const store = {
@@ -428,8 +665,9 @@ export function createStepper<const S extends readonly Step[]>(steps: S, options
 		setOptions(next: Options<S>) {
 			const policy = options.linear;
 			options = next;
-			// `canGoTo` depends on the policy: rebuild the view when it changes.
-			if (next.linear !== policy) set(state, false);
+			// `canGoTo` depends on the policy, and the path on conditions and branches that may read values
+			// from outside the flow: rebuild the view when what it shows changed.
+			if (next.linear !== policy || (view && moved(view))) set(state, false);
 			if (next.step !== followed) {
 				followed = next.step;
 				follow();

@@ -1,6 +1,14 @@
-import { createStepper, type Flow, type Options, type Step, type Stepper } from "@stepperize/core";
+import {
+	createStepper,
+	type Flow,
+	type Id,
+	type Options,
+	type Step,
+	type StepHandle,
+	type Stepper,
+} from "@stepperize/core";
 import type { Component } from "svelte";
-import { useFlow, useShared } from "./flow.svelte.js";
+import { useFlow, useShared, useStep } from "./flow.svelte.js";
 import Provider from "./Provider.svelte";
 import { bind, type Scope } from "./scope.js";
 import type { MaybeGetter, ProviderProps } from "./types.js";
@@ -18,6 +26,12 @@ export type Definition<S extends readonly Step[]> = {
 	useStepper: (options?: MaybeGetter<Options<S> | undefined>) => Stepper<S>;
 	/** The flow of the nearest `Provider` or `Stepper.Root`, as the same reactive object. */
 	useStepperContext: () => Stepper<S>;
+	/**
+	 * One step of the flow of the nearest `Provider` or `Stepper.Root`, typed
+	 * with its own data: what the component that renders that step needs. Call it
+	 * while the component initialises. Reactive: do not destructure its state.
+	 */
+	useStep: <I extends Id<S>>(id: I) => StepHandle<S, I>;
 	/** Share one flow with every component below. */
 	Provider: Component<ProviderProps<S>>;
 };
@@ -34,6 +48,7 @@ export function createDefinition<const S extends readonly Step[]>(steps: S, defa
 		create: (options) => createStepper(steps, { ...defaults, ...options }),
 		useStepper: (options) => useFlow(scope, options).stepper,
 		useStepperContext: () => useShared(scope).stepper,
+		useStep: (id) => useStep(scope, id),
 		Provider: bind(Provider, scope),
 	};
 	return { definition, scope };

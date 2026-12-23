@@ -384,8 +384,8 @@ function createList<S extends readonly Step[]>(scope: Scope<S>) {
 		props: { orientation: String as PropType<Orientation>, asChild },
 		setup(props, { attrs, slots }) {
 			const ui = useUi();
-			// Read lazily in the handler so the List never re-renders on navigation.
-			const { flow } = scope.useShared();
+			// The path only changes when its steps do, so the List does not re-render on navigation.
+			const { flow, stepper } = scope.useShared();
 			provide(
 				TablistKey,
 				computed(() => ui.value.tabs),
@@ -401,7 +401,11 @@ function createList<S extends readonly Step[]>(scope: Scope<S>) {
 				const item = slots.item;
 				const items =
 					item &&
-					(() => scope.steps.map((step, index) => h(IndexScope, { key: step.id, index }, () => item({ step, index }))));
+					(() =>
+						stepper.path.map((step, position) => {
+							const index = scope.positions.get(step.id) ?? -1;
+							return h(IndexScope, { key: step.id, index }, () => item({ step, index: position }));
+						}));
 				return element(
 					"List",
 					"ol",
@@ -507,7 +511,7 @@ function createTrigger<S extends readonly Step[]>(scope: Scope<S>) {
 					ui.value,
 					item.value,
 					props.disabled || blocked,
-					scope.steps.length,
+					item.value.total,
 					!!described?.value,
 				);
 				return element(

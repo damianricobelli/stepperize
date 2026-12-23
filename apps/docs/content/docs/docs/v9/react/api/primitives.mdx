@@ -33,7 +33,7 @@ Renders an `ol`.
 
 | Prop | Type | Description |
 | --- | --- | --- |
-| `children` | `ReactNode \| (step, index) => ReactNode` | The function is called once per step; items inside it need no `step` prop. |
+| `children` | `ReactNode \| (step, index) => ReactNode` | The function is called for each step of [`path`](/docs/v9/react/guides/branching#the-path), with its position there; items inside it need no `step` prop. |
 | `orientation` | `"horizontal" \| "vertical"` | Defaults to the root's. |
 
 As a tablist it repeats the root's name, unless you give it `aria-label` or
@@ -50,6 +50,9 @@ Renders an `li`.
 
 In a stepper without triggers it has `aria-current="step"` on the current step
 and an `aria-describedby` that points at its status.
+
+An item you write for a step that is not in the
+[path](/docs/v9/react/guides/branching#the-path) is `hidden`.
 
 ## Trigger
 
@@ -128,7 +131,9 @@ example to pass form values:
 | Field | Type | Description |
 | --- | --- | --- |
 | `step` | `Step` | The step, with all its fields. |
-| `index` | `number` | Its position. |
+| `index` | `number` | Its position in `steps`. |
+| `position` | `number` | Its position in [`path`](/docs/v9/react/guides/branching#the-path), or `-1` when it is not in it. |
+| `total` | `number` | How many steps `path` has. |
 | `state` | `"pending" \| "current" \| "complete"` | |
 | `invalid` | `boolean` | Its last validation failed and its data has not changed since. |
 | `disabled` | `boolean` | `goTo` would be refused right now. |

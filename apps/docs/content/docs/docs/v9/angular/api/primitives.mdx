@@ -67,13 +67,16 @@ the arrow keys, Home and End, mirrored in right-to-left layouts, after your own
 | `stepperItem` | `StepId \| Step` | Required. A step of `stepper.steps`, or its id. |
 
 One step: `data-state`, `data-invalid`, `data-disabled`, and
-`role="presentation"` inside a tablist. Exported as `stepperItem`; its
+`role="presentation"` inside a tablist. It has `display: none` while its step is
+not in the [path](/docs/v9/angular/guides/branching#the-path). Exported as `stepperItem`; its
 `value()` signal has the fields below, and only changes when they do.
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `step` | The bound step | The step, with all its fields: typed when you bind the step, or a registered id. |
-| `index` | `number` | Its position. |
+| `index` | `number` | Its position in `steps`. |
+| `position` | `number` | Its position in [`path`](/docs/v9/angular/guides/branching#the-path), or `-1` when it is not in it. |
+| `total` | `number` | How many steps `path` has. |
 | `state` | `"pending" \| "current" \| "complete"` | |
 | `invalid` | `boolean` | Its last validation failed and its data has not changed since. |
 | `disabled` | `boolean` | `goTo` would be refused right now. |

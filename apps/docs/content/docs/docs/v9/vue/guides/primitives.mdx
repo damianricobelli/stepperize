@@ -48,7 +48,7 @@ const { Stepper } = checkout;
 1. `Stepper.Root` creates the flow and provides it. It takes the options as
    props and listeners.
 2. `Stepper.List` renders the list and handles arrow keys.
-3. Its `#item` slot is rendered once per step.
+3. Its `#item` slot is rendered once for each step of the flow.
 4. `Stepper.Item` is one step. Everything inside it knows which one.
 5. `Stepper.Trigger` goes to that step when pressed.
 6. `Stepper.Content` renders while its `step` is current.

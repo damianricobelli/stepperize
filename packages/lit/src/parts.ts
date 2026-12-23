@@ -345,7 +345,7 @@ export class StepperPrimitives<S extends readonly Step[]> extends StepperControl
 					const description = this.#descriptions.get(step.id);
 					attrs = {
 						type: button(element),
-						...triggerAttrs(ui, item, off() || !!this.#blocked.get(step.id), this.steps.length, !!description),
+						...triggerAttrs(ui, item, off() || !!this.#blocked.get(step.id), item.total, !!description),
 						// Yours first, then the step's description (by the id you gave it, if any) and its status.
 						"aria-describedby": joinIds(
 							attributes.theirs("aria-describedby"),

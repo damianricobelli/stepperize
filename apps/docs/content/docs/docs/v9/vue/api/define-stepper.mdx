@@ -11,7 +11,7 @@ const checkout = defineStepper(steps, options?);
 
 | Argument | Description |
 | --- | --- |
-| `steps` | An array of steps. Each needs a unique `id`; `schema` types and validates its data; every other field is yours. |
+| `steps` | An array of steps. Each needs a unique `id` (a repeated one is a type error); `schema` types and validates its data; every other field is yours. |
 | `options` | Defaults for every flow created from this definition. See [Options](/docs/v9/vue/api/options). |
 
 It returns:
@@ -21,6 +21,7 @@ It returns:
 | `steps` | The array you passed. |
 | `useStepper(options?)` | A flow owned by the calling component. |
 | `useStepperContext(selector?)` | The flow of the nearest `Provider` or `Stepper.Root`. |
+| [`useStep(id)`](#usestep) | One step of that flow, typed with its own data. |
 | `Provider` | Shares one flow with the components below. |
 | `Stepper` | The [primitives](/docs/v9/vue/api/primitives). Not in `/headless`. |
 | `create(options?)` | A flow without Vue. See [Core](/docs/v9/core). |
@@ -81,6 +82,27 @@ this definition wins, so Providers of the same or different definitions can be
 nested. Outside the flow's `Provider` or `Stepper.Root` it throws
 [SZ100](/docs/v9/core/errors#sz100).
 
+## useStep
+
+```ts
+const shipping = checkout.useStep("shipping");
+
+shipping.data?.address; // typed by this step's schema
+shipping.errors.address; // the message for that field, or undefined
+shipping.next({ address: "1 Main St" });
+```
+
+One step of the flow `useStepperContext()` reads, for the component that renders
+that step. It is [`stepper.step(id)`](/docs/v9/vue/api/stepper#step), which lists
+its members.
+
+It returns a reactive object, like the stepper: read `shipping.data` where you
+need it, and do not destructure its state. Templates only update for what they
+read of that step.
+
+`next` moves only while its step is the current one. Otherwise it resolves with
+`reason: "inactive"` and saves nothing.
+
 ## Provider
 
 ```vue
@@ -97,7 +119,7 @@ element.
 ## Types
 
 Everything `@stepperize/core` exports as a type is re-exported:
-`Stepper<S>`, `Options<S>`, `Snapshot<S>`, `Result<S>`, `Id<S>`, `Input<S, I>`,
+`Stepper<S>`, `StepHandle<S, I>`, `Options<S>`, `Snapshot<S>`, `Result<S>`, `Id<S>`, `Input<S, I>`,
 `Output<S, I>` and the rest.
 
 The package adds:

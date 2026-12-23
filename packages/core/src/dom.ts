@@ -332,14 +332,14 @@ export function bindStepper<S extends readonly Step[]>(
 			const value = item(step);
 			const attrs = itemAttrs(value, ui.tabs && !!element.closest(PART("list")), ui);
 			attrs["aria-describedby"] = attrs["aria-describedby"] && describedBy(element, statusIds(ui, value));
-			apply(element, attrs, AUTHORED, ["aria-describedby"]);
+			apply(element, attrs, AUTHORED, ["aria-describedby", "hidden"]);
 		}
 		for (const element of all("trigger")) {
 			const step = stepOf(element);
 			if (!step) continue;
 			const value = item(step);
 			if (!value.pending) blocked.set(step.id, value.disabled);
-			const attrs = triggerAttrs(ui, value, !!blocked.get(step.id), steps.length);
+			const attrs = triggerAttrs(ui, value, !!blocked.get(step.id), value.total);
 			if (ui.tabs) attrs["aria-controls"] = idOf(panels.get(step.id), panelId(ui, step.id));
 			// The page's own description ids first, then the step's description and status.
 			attrs["aria-describedby"] = describedBy(

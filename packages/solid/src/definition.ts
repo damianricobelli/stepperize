@@ -1,4 +1,17 @@
-import { createStepper, type Flow, fail, type Options, type Step, type Stepper, warn } from "@stepperize/core";
+import {
+	createStepper,
+	type Flow,
+	fail,
+	type Id,
+	included,
+	liveStep,
+	type Options,
+	type Step,
+	type StepHandle,
+	type Stepper,
+	untrackWhen,
+	warn,
+} from "@stepperize/core";
 import {
 	$PROXY,
 	type Accessor,
@@ -36,6 +49,12 @@ export type Definition<S extends readonly Step[]> = {
 		(): Stepper<S>;
 		<T>(selector: (stepper: Stepper<S>) => T): Accessor<T>;
 	};
+	/**
+	 * One step of the flow of the nearest `Provider` or `Stepper.Root`, typed
+	 * with its own data: what the component that renders that step needs. Reactive,
+	 * like props: do not destructure its state.
+	 */
+	useStep: <I extends Id<S>>(id: I) => StepHandle<S, I>;
 	/** Share one flow with every component below. */
 	Provider: Component<ProviderProps<S>>;
 };
@@ -53,6 +72,8 @@ const ACTIONS: ReadonlySet<PropertyKey> = new Set(["next", "prev", "goTo", "setD
 const STATE_KEYS = [
 	"current",
 	"index",
+	"path",
+	"position",
 	"isFirst",
 	"isLinear",
 	"isLast",
@@ -98,6 +119,9 @@ export function createDefinition<const S extends readonly Step[]>(steps: S, defa
 				get next() {
 					return latest("next");
 				},
+				get when() {
+					return untrackWhen(latest("when"), untrack);
+				},
 				get guard() {
 					return latest("guard");
 				},
@@ -120,7 +144,12 @@ export function createDefinition<const S extends readonly Step[]>(steps: S, defa
 		// Effects do not run on the server, and the first run is after mount: a `step` the flow
 		// cannot follow is reported (`onInvalidStep`) in the browser only. Following it may call
 		// back into the owner, which `on` keeps untracked.
-		createEffect(on([linear, step], ([linear, step]) => flow.setOptions(settings(linear, step))));
+		// The conditions of `when` are read here too, tracked: the path follows a signal they depend on.
+		const conditions = createMemo(() => {
+			const when = option("when");
+			return when ? included(steps, when, view().data) : "";
+		});
+		createEffect(on([linear, step, conditions], ([linear, step]) => flow.setOptions(settings(linear, step))));
 		if (getOwner()) onCleanup(() => flow.destroy());
 		else if (DEV) {
 			warn(
@@ -179,6 +208,13 @@ export function createDefinition<const S extends readonly Step[]>(steps: S, defa
 			const shared = useShared();
 			// Views are immutable: a selector sees one of them, and the memo drops results that did not change.
 			return (selector ? createMemo(() => selector(shared.view())) : shared.stepper) as never;
+		},
+		useStep: (id) => {
+			const { flow, view } = useShared();
+			return liveStep(
+				createMemo(() => view().step(id)),
+				untrack(() => flow.step(id)),
+			);
 		},
 		Provider: (props) =>
 			createComponent(FlowContext.Provider, {

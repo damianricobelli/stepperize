@@ -1,6 +1,7 @@
 import { expectTypeOf } from "vitest";
 import { createStepper } from "../stepper";
-import type { Result, StandardSchemaV1 } from "../types";
+import { type } from "../type";
+import type { Result, StandardSchemaV1, Step, UniqueStepIds } from "../types";
 
 declare const account: StandardSchemaV1<{ email: string }, { email: string; type: "personal" | "team" }>;
 const steps = [
@@ -64,3 +65,53 @@ createStepper(steps, {
 		expectTypeOf(data.account).toEqualTypeOf<{ email: string } | undefined>();
 	},
 });
+
+// Steps handles, typed by id.
+const nested = createStepper([
+	{ id: "guest", schema: type<{ email: string; address: { zip: string }; tags: string[]; born: Date }>() },
+	{ id: "plan", schema: type<"free" | "pro">() },
+	{ id: "review" },
+]);
+const guest = nested.step("guest");
+expectTypeOf(guest.data?.email).toEqualTypeOf<string | undefined>();
+expectTypeOf(guest.errors.email).toEqualTypeOf<string | undefined>();
+expectTypeOf(guest.errors["address.zip"]).toEqualTypeOf<string | undefined>();
+expectTypeOf(guest.errors["tags.0"]).toEqualTypeOf<string | undefined>();
+expectTypeOf(guest.errors[""]).toEqualTypeOf<string | undefined>();
+// @ts-expect-error not a field
+guest.errors.emial;
+// @ts-expect-error a date has no fields
+guest.errors["born.getTime"];
+// @ts-expect-error the data must match the step's schema input
+guest.next({ email: "ada@example.com" });
+nested.step("plan").next("pro");
+// @ts-expect-error not a plan
+nested.step("plan").next("gold");
+expectTypeOf(nested.step("review").data).toEqualTypeOf<unknown>();
+nested.step("review").errors.anything;
+expectTypeOf(nested.path[0].id).toEqualTypeOf<"guest" | "plan" | "review">();
+
+// Conditions read the data as typed, and only name steps of the flow.
+createStepper(steps, {
+	when: {
+		team: (data) => {
+			expectTypeOf(data.account).toEqualTypeOf<{ email: string } | undefined>();
+			return data.account?.email === "";
+		},
+	},
+});
+// @ts-expect-error unknown step id
+createStepper(steps, { when: { payment: () => true } });
+
+// A repeated id is a type error; ids that are not literals cannot be compared.
+// @ts-expect-error duplicate step id
+createStepper([{ id: "a" }, { id: "b" }, { id: "a" }]);
+declare const dynamic: string;
+createStepper([{ id: dynamic }, { id: dynamic }]);
+createStepper([] as { id: string }[]);
+// A generic wrapper compiles as it is, and checks its own callers with the same constraint.
+export const loose = <const S extends readonly Step[]>(list: S) => createStepper(list);
+const wrap = <const S extends readonly Step[] & UniqueStepIds<S>>(list: S) => createStepper(list);
+expectTypeOf(wrap([{ id: "a" }, { id: "b" }]).current.id).toEqualTypeOf<"a" | "b">();
+// @ts-expect-error duplicate step id
+wrap([{ id: "a" }, { id: "a" }]);

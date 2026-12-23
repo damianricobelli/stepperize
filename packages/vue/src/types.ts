@@ -68,7 +68,7 @@ export type ProviderSlots = DefaultSlot;
 export type RootSlots<S extends readonly Step[]> = DefaultSlot<Readonly<Stepper<S>>>;
 
 export type ListSlots<S extends readonly Step[]> = DefaultSlot & {
-	/** Rendered once per step. Items inside it know their step. */
+	/** Rendered for each step of the flow's `path`, in order. Items inside it know their step. */
 	item?: (props: { step: S[number]; index: number }) => VNodeChild;
 };
 

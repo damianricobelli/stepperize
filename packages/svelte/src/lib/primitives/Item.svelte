@@ -38,6 +38,12 @@ const item: ItemValue = {
 	get index() {
 		return value.index;
 	},
+	get position() {
+		return value.position;
+	},
+	get total() {
+		return value.total;
+	},
 	get state() {
 		return value.state;
 	},

@@ -354,6 +354,163 @@ customElements.define("step-errors", StepErrors);
 Each issue has a `message` and an optional `path`, as Standard Schema defines
 them.
 
+### Next to each field
+
+`errors` on the handle of a step has the first message of each field, keyed by
+its path and typed from the step's schema: `errors.email`,
+`errors["address.zip"]`. A field that does not exist is a type error.
+
+<FrameworkCode>
+
+```tsx framework="react" title="ShippingStep.tsx"
+export function ShippingStep() {
+  const shipping = checkout.useStep("shipping");
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        shipping.next();
+      }}
+    >
+      <input
+        aria-label="Address"
+        aria-invalid={!!shipping.errors.address}
+        value={shipping.data?.address ?? ""}
+        onChange={(event) => shipping.setData({ address: event.target.value })}
+      />
+      {shipping.errors.address && <p role="alert">{shipping.errors.address}</p>}
+      <button type="submit">Continue</button>
+    </form>
+  );
+}
+```
+
+```vue framework="vue" title="ShippingStep.vue"
+<script setup lang="ts">
+import { computed } from "vue";
+import { checkout } from "./checkout";
+
+const shipping = checkout.useStep("shipping");
+const address = computed({
+  get: () => shipping.data?.address ?? "",
+  set: (address) => shipping.setData({ address }),
+});
+</script>
+
+<template>
+  <form @submit.prevent="shipping.next()">
+    <input v-model="address" aria-label="Address" :aria-invalid="!!shipping.errors.address" />
+    <p v-if="shipping.errors.address" role="alert">{{ shipping.errors.address }}</p>
+    <button type="submit">Continue</button>
+  </form>
+</template>
+```
+
+```svelte framework="svelte" title="ShippingStep.svelte"
+<script lang="ts">
+  import { checkout } from "./checkout";
+
+  const shipping = checkout.useStep("shipping");
+</script>
+
+<form
+  onsubmit={(event) => {
+    event.preventDefault();
+    shipping.next();
+  }}
+>
+  <input
+    aria-label="Address"
+    aria-invalid={!!shipping.errors.address}
+    value={shipping.data?.address ?? ""}
+    oninput={(event) => shipping.setData({ address: event.currentTarget.value })}
+  />
+  {#if shipping.errors.address}
+    <p role="alert">{shipping.errors.address}</p>
+  {/if}
+  <button type="submit">Continue</button>
+</form>
+```
+
+```tsx framework="solid" title="ShippingStep.tsx"
+import { Show } from "solid-js";
+import { checkout } from "./checkout";
+
+export function ShippingStep() {
+  const shipping = checkout.useStep("shipping");
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        shipping.next();
+      }}
+    >
+      <input
+        aria-label="Address"
+        aria-invalid={!!shipping.errors.address}
+        value={shipping.data?.address ?? ""}
+        onInput={(event) => shipping.setData({ address: event.currentTarget.value })}
+      />
+      <Show when={shipping.errors.address}>{(message) => <p role="alert">{message()}</p>}</Show>
+      <button type="submit">Continue</button>
+    </form>
+  );
+}
+```
+
+```ts framework="angular" title="shipping-step.component.ts"
+import { Component } from "@angular/core";
+import { checkout } from "./checkout";
+
+@Component({
+  selector: "app-shipping-step",
+  template: `
+    <form (submit)="$event.preventDefault(); shipping().next()">
+      <input
+        #address
+        aria-label="Address"
+        [attr.aria-invalid]="!!shipping().errors.address"
+        [value]="shipping().data?.address ?? ''"
+        (input)="shipping().setData({ address: address.value })"
+      />
+      @if (shipping().errors.address; as message) {
+        <p role="alert">{{ message }}</p>
+      }
+      <button type="submit">Continue</button>
+    </form>
+  `,
+})
+export class ShippingStep {
+  readonly shipping = checkout.injectStep("shipping");
+}
+```
+
+```ts framework="lit" title="shipping-step.ts"
+render() {
+  const shipping = this.stepper.value.step("shipping");
+  return html`
+    <form
+      @submit=${(event: SubmitEvent) => {
+        event.preventDefault();
+        shipping.next();
+      }}
+    >
+      <input
+        aria-label="Address"
+        aria-invalid=${!!shipping.errors.address}
+        .value=${live(shipping.data?.address ?? "")}
+        @input=${(event: InputEvent) =>
+          shipping.setData({ address: (event.target as HTMLInputElement).value })}
+      />
+      ${shipping.errors.address ? html`<p role="alert">${shipping.errors.address}</p>` : nothing}
+      <button type="submit">Continue</button>
+    </form>
+  `;
+}
+```
+
+</FrameworkCode>
+
 <FrameworkOnly is="react">
 [Forms](/docs/v9/react/forms/patterns#pattern-3-show-errors-next-to-their-fields)
 shows how to place them next to their fields.
@@ -459,6 +616,73 @@ const wizard = defineStepper([
   { id: "details", schema: detailsSchema }, // validated
 ]);
 ```
+
+### Typed data without validation
+
+When a step holds data you want typed but not checked, give it `type<T>()` as
+its schema. It accepts anything and changes nothing; it only tells TypeScript
+what the step stores.
+
+<FrameworkCode>
+
+```ts framework="react"
+import { defineStepper, type } from "@stepperize/react";
+
+const onboarding = defineStepper([
+  { id: "plan", schema: type<"free" | "pro">() }, // data.plan is "free" | "pro" | undefined
+  { id: "done" },
+]);
+```
+
+```ts framework="vue"
+import { defineStepper, type } from "@stepperize/vue";
+
+const onboarding = defineStepper([
+  { id: "plan", schema: type<"free" | "pro">() }, // data.plan is "free" | "pro" | undefined
+  { id: "done" },
+]);
+```
+
+```ts framework="svelte"
+import { defineStepper, type } from "@stepperize/svelte";
+
+const onboarding = defineStepper([
+  { id: "plan", schema: type<"free" | "pro">() }, // data.plan is "free" | "pro" | undefined
+  { id: "done" },
+]);
+```
+
+```ts framework="solid"
+import { defineStepper, type } from "@stepperize/solid";
+
+const onboarding = defineStepper([
+  { id: "plan", schema: type<"free" | "pro">() }, // data.plan is "free" | "pro" | undefined
+  { id: "done" },
+]);
+```
+
+```ts framework="angular"
+import { defineStepper, type } from "@stepperize/angular";
+
+const onboarding = defineStepper([
+  { id: "plan", schema: type<"free" | "pro">() }, // data.plan is "free" | "pro" | undefined
+  { id: "done" },
+]);
+```
+
+```ts framework="lit"
+import { defineStepper, type } from "@stepperize/lit";
+
+const onboarding = defineStepper([
+  { id: "plan", schema: type<"free" | "pro">() }, // data.plan is "free" | "pro" | undefined
+  { id: "done" },
+]);
+```
+
+</FrameworkCode>
+
+It is a promise you make to the compiler, not a check. Data that a person types
+or a server returns deserves a real schema.
 
 ## Async validation
 

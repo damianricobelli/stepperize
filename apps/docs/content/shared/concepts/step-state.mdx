@@ -4,7 +4,7 @@ Every step is in exactly one state.
 | --- | --- |
 | `current` | The step being shown. |
 | `complete` | `next()` validated this step and moved on, its data has not changed since, and the flow's answers still lead through it. |
-| `pending` | Everything else: not reached yet, left without being validated, edited after it was validated, or skipped by a later answer. |
+| `pending` | Everything else: not reached yet, left without being validated, edited after it was validated, skipped by a later answer, or left out by [`when`](/docs/v9/:framework/api/options#when). |
 
 <FrameworkCode>
 
@@ -77,7 +77,7 @@ flow.state("shipping"); // "complete" again
 ## What undoes completion
 
 A step is complete for as long as its data is what `next()` validated and the
-flow still leads through it. Three things end that:
+flow still leads through it. Four things end that:
 
 - `setData` writes a different value to it. Writing the same value (compared
   with `Object.is`) changes nothing.
@@ -85,6 +85,8 @@ flow still leads through it. Three things end that:
 - A `next()` that changes an earlier answer sends the flow another way, so it
   no longer leads through the step. Its data is kept. See
   [Changing an earlier answer](/docs/v9/:framework/guides/branching#changing-an-earlier-answer).
+- Its [`when`](/docs/v9/:framework/api/options#when) condition leaves it out.
+  Its data is kept.
 
 ```ts
 await flow.goTo("shipping");
@@ -114,7 +116,7 @@ guarantees that nobody gets past a step whose data was never validated. See
 <FrameworkCode>
 
 ```tsx framework="react"
-const ready = stepper.steps.every(
+const ready = stepper.path.every(
   (step) => step.id === stepper.current.id || stepper.state(step.id) === "complete",
 );
 ```
@@ -126,7 +128,7 @@ import { checkout } from "./checkout";
 
 const stepper = checkout.useStepperContext();
 const ready = computed(() =>
-  stepper.steps.every((step) => step.id === stepper.current.id || stepper.state(step.id) === "complete"),
+  stepper.path.every((step) => step.id === stepper.current.id || stepper.state(step.id) === "complete"),
 );
 </script>
 
@@ -141,7 +143,7 @@ const ready = computed(() =>
 
   const stepper = checkout.useStepperContext();
   const ready = $derived(
-    stepper.steps.every((step) => step.id === stepper.current.id || stepper.state(step.id) === "complete"),
+    stepper.path.every((step) => step.id === stepper.current.id || stepper.state(step.id) === "complete"),
   );
 </script>
 
@@ -155,7 +157,7 @@ import { checkout } from "./checkout";
 export function SubmitButton() {
   const stepper = checkout.useStepperContext();
   const ready = createMemo(() =>
-    stepper.steps.every((step) => step.id === stepper.current.id || stepper.state(step.id) === "complete"),
+    stepper.path.every((step) => step.id === stepper.current.id || stepper.state(step.id) === "complete"),
   );
   return (
     <button type="submit" disabled={!ready()}>
@@ -177,7 +179,7 @@ export class SubmitButton {
   readonly stepper = checkout.injectStepperContext();
   readonly ready = computed(() => {
     const stepper = this.stepper();
-    return stepper.steps.every(
+    return stepper.path.every(
       (step) => step.id === stepper.current.id || stepper.state(step.id) === "complete",
     );
   });
@@ -194,7 +196,7 @@ export class SubmitButton extends LitElement {
 
   render() {
     const stepper = this.stepper.value;
-    const ready = stepper.steps.every(
+    const ready = stepper.path.every(
       (step) => step.id === stepper.current.id || stepper.state(step.id) === "complete",
     );
     return html`<button type="submit" ?disabled=${!ready}>Place order</button>`;
@@ -218,8 +220,8 @@ them, compare positions:
 
 ```tsx framework="react"
 <Stepper.List>
-  {(step, index) => (
-    <Stepper.Item data-passed={index < stepper.index || undefined}>
+  {(_step, index) => (
+    <Stepper.Item data-passed={index < stepper.position || undefined}>
       <Stepper.Title />
     </Stepper.Item>
   )}
@@ -237,7 +239,7 @@ const { Stepper } = checkout;
   <Stepper.Root v-slot="stepper">
     <Stepper.List>
       <template #item="{ index }">
-        <Stepper.Item :class="{ passed: index < stepper.index }">
+        <Stepper.Item :class="{ passed: index < stepper.position }">
           <Stepper.Title />
         </Stepper.Item>
       </template>
@@ -257,7 +259,7 @@ const { Stepper } = checkout;
   {#snippet children(stepper)}
     <Stepper.List>
       {#snippet item(_step, index)}
-        <Stepper.Item data-passed={index < stepper.index || undefined}>
+        <Stepper.Item data-passed={index < stepper.position || undefined}>
           <Stepper.Title />
         </Stepper.Item>
       {/snippet}
@@ -268,8 +270,8 @@ const { Stepper } = checkout;
 
 ```tsx framework="solid"
 <Stepper.List>
-  {(_step, index) => (
-    <Stepper.Item data-passed={index < stepper.index || undefined}>
+  {(step) => (
+    <Stepper.Item data-passed={stepper.path.indexOf(step) < stepper.position || undefined}>
       <Stepper.Title />
     </Stepper.Item>
   )}

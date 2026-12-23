@@ -163,15 +163,18 @@ and call `stepper.next(values)`, or pass the values from the button:
 ### progress is 0 on the first step
 
 `progress` is the position of the current step, from `0` on the first to `1`
-on the last. For "step 1 of 4" use `stepper.index + 1` and
-`stepper.steps.length`.
+on the last. For "step 1 of 4" use `stepper.position + 1` and
+`stepper.path.length`.
 
 ### A step's data is typed unknown
 
-The step has no `schema`. Add one, or cast where you read it.
+The step has no `schema`. Add one, or declare the type with `type<T>()`, which
+validates nothing.
 
 ```tsx
-const draft = stepper.data.notes as string | undefined;
+import { defineStepper, type } from "@stepperize/react";
+
+const wizard = defineStepper([{ id: "notes", schema: type<string>() }]);
 ```
 
 ### onChange runs on every keystroke

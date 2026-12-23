@@ -144,6 +144,8 @@ function early<T>(read: () => T): T | undefined {
 const UNSET: ItemValue = {
 	step: { id: "" },
 	index: -1,
+	position: -1,
+	total: 0,
 	state: "pending",
 	invalid: false,
 	disabled: true,
@@ -468,6 +470,8 @@ const LIST = [
 		"[attr.role]": "attrs().role",
 		"[attr.aria-current]": 'attrs()["aria-current"]',
 		"[attr.aria-describedby]": 'attrs()["aria-describedby"]',
+		// A step the path skips. A style, not `hidden`: a `[hidden]` binding of yours keeps working next to it.
+		"[style.display]": 'attrs()["hidden"] === "" ? "none" : null',
 	},
 })
 export class StepperItem<I extends StepId | Step = StepId> {
@@ -565,14 +569,13 @@ export class StepperTrigger {
 		source: this.#value,
 		computation: (item, previous) => (item.pending ? (previous?.value ?? false) : item.disabled),
 	});
-	readonly #total = computed(() => this.#scope.steps().length);
 	protected readonly attrs = computed(() => {
 		const attrs = bound(
 			triggerAttrs(
 				this.#scope.ui(),
 				this.#value(),
 				this.disabled() || this.#blocked(),
-				this.#total(),
+				this.#value().total,
 				this.#scope.described(this.#value().step.id),
 			),
 		);

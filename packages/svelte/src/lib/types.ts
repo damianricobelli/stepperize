@@ -84,7 +84,7 @@ export type ListProps<S extends readonly Step[]> = PrimitiveProps<
 	ListChildProps
 > & {
 	orientation?: Orientation;
-	/** Rendered once per step. Items inside it know their step. */
+	/** Rendered for each step of the flow's `path`, in order. Items inside it know their step. */
 	item?: Snippet<[step: S[number], index: number]>;
 };
 

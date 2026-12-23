@@ -99,7 +99,8 @@ the business step, not the current label or position.
 | `"payment"` | `"Pay now"` | Copy changes; ids should not. |
 | `"review"` | `"confirm-2026"` | Generated ids cannot be typed or bookmarked. |
 
-Ids must be unique. An empty list or a repeated id throws
+Ids must be unique: a repeated literal id is a type error. An empty list or a
+repeated id throws
 [SZ103](/docs/v9/core/errors#sz103) when the first flow is created from the
 definition: the first component that uses it, or the first `create()`.
 
@@ -291,6 +292,72 @@ const inline = defineStepper([{ id: "account" }, { id: "profile" }]);
 const list = [{ id: "account" }, { id: "profile" }] as const;
 const pinned = defineStepper(list);
 ```
+
+## Wrapping defineStepper
+
+A generic function of your own that calls `defineStepper` keeps the literal ids
+with a `const` type parameter. Add `UniqueStepIds` to its constraint, and a
+repeated id is a type error for whoever calls it too:
+
+<FrameworkCode>
+
+```ts framework="react"
+import { defineStepper, type Step, type UniqueStepIds } from "@stepperize/react";
+
+export function defineWizard<const S extends readonly Step[] & UniqueStepIds<S>>(steps: S) {
+  return defineStepper(steps, { linear: true });
+}
+```
+
+```ts framework="vue"
+import { defineStepper, type Step, type UniqueStepIds } from "@stepperize/vue";
+
+export function defineWizard<const S extends readonly Step[] & UniqueStepIds<S>>(steps: S) {
+  return defineStepper(steps, { linear: true });
+}
+```
+
+```ts framework="svelte"
+import { defineStepper, type Step, type UniqueStepIds } from "@stepperize/svelte";
+
+export function defineWizard<const S extends readonly Step[] & UniqueStepIds<S>>(steps: S) {
+  return defineStepper(steps, { linear: true });
+}
+```
+
+```ts framework="solid"
+import { defineStepper, type Step, type UniqueStepIds } from "@stepperize/solid";
+
+export function defineWizard<const S extends readonly Step[] & UniqueStepIds<S>>(steps: S) {
+  return defineStepper(steps, { linear: true });
+}
+```
+
+```ts framework="angular"
+import { defineStepper, type Step, type UniqueStepIds } from "@stepperize/angular";
+
+export function defineWizard<const S extends readonly Step[] & UniqueStepIds<S>>(steps: S) {
+  return defineStepper(steps, { linear: true });
+}
+```
+
+```ts framework="lit"
+import { defineStepper, type Step, type UniqueStepIds } from "@stepperize/lit";
+
+export function defineWizard<const S extends readonly Step[] & UniqueStepIds<S>>(steps: S) {
+  return defineStepper(steps, { linear: true });
+}
+```
+
+```ts framework="core"
+import { createStepper, type Step, type UniqueStepIds } from "@stepperize/core";
+
+export function createWizard<const S extends readonly Step[] & UniqueStepIds<S>>(steps: S) {
+  return createStepper(steps, { linear: true });
+}
+```
+
+</FrameworkCode>
 
 ## Fields that only some steps have
 
