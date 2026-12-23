@@ -11,7 +11,7 @@ const checkout = defineStepper(steps, options?);
 
 | Argument | Description |
 | --- | --- |
-| `steps` | An array of steps. Each needs a unique `id`; `schema` types and validates its data; every other field is yours. |
+| `steps` | An array of steps. Each needs a unique `id` (a repeated one is a type error); `schema` types and validates its data; every other field is yours. |
 | `options` | Defaults for every flow created from this definition. See [Options](/docs/v9/angular/api/options). |
 
 It returns:
@@ -22,6 +22,7 @@ It returns:
 | `injectStepper(options?)` | A flow owned by the caller. |
 | `provideStepper(options?)` | A provider that shares one flow. |
 | `injectStepperContext()` | The flow of the nearest `provideStepper()` or `stepperRoot`. |
+| [`injectStep(id)`](#injectstep) | One step of that flow, typed with its own data. |
 | `create(options?)` | A flow without Angular. See [Core](/docs/v9/core). |
 
 ## injectStepper
@@ -96,10 +97,29 @@ that value changes.
 readonly title = computed(() => this.stepper().current.title);
 ```
 
+## injectStep
+
+```ts
+readonly shipping = checkout.injectStep("shipping");
+```
+
+```html
+<p role="alert">{{ shipping().errors.address }}</p>
+<button (click)="shipping().next({ address: address.value })">Continue</button>
+```
+
+A signal of one step of the flow `injectStepperContext()` reads, for the
+component that renders that step. Its value is
+[`stepper().step(id)`](/docs/v9/angular/api/stepper#step), and the signal only
+changes when something in that step does.
+
+`next` moves only while its step is the current one. Otherwise it resolves with
+`reason: "inactive"` and saves nothing.
+
 ## Types
 
 Everything `@stepperize/core` exports as a type is re-exported:
-`Stepper<S>`, `Flow<S>`, `Options<S>`, `Snapshot<S>`, `Result<S>`, `Id<S>` and
+`Stepper<S>`, `StepHandle<S, I>`, `Flow<S>`, `Options<S>`, `Snapshot<S>`, `Result<S>`, `Id<S>` and
 the rest, plus `StepperRef<S>` and `Definition<S>`. The full entry adds
 `StepperRegistry`, `StepId` and `StepFor` for
 [typed step ids in templates](/docs/v9/angular/guides/primitives#typed-step-ids).

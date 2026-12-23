@@ -11,7 +11,7 @@ const checkout = defineStepper(steps, options?);
 
 | Argument | Description |
 | --- | --- |
-| `steps` | An array of steps. Each needs a unique `id`; `schema` types and validates its data; every other field is yours. |
+| `steps` | An array of steps. Each needs a unique `id` (a repeated one is a type error); `schema` types and validates its data; every other field is yours. |
 | `options` | Defaults for every flow created from this definition. See [Options](/docs/v9/solid/api/options). |
 
 It returns:
@@ -21,6 +21,7 @@ It returns:
 | `steps` | The array you passed. |
 | `useStepper(options?)` | A flow owned by the calling component. |
 | `useStepperContext(selector?)` | The flow of the nearest `Provider` or `Stepper.Root`. |
+| [`useStep(id)`](#usestep) | One step of that flow, typed with its own data. |
 | `Provider` | Shares one flow with the components below. |
 | `Stepper` | The [primitives](/docs/v9/solid/api/primitives). Not in `/headless`. |
 | `create(options?)` | A flow without Solid. See [Core](/docs/v9/core). |
@@ -64,6 +65,26 @@ returns a memo of its result; the selector receives an immutable view of the
 flow. Outside the flow's `Provider` or `Stepper.Root` it throws
 [SZ100](/docs/v9/core/errors#sz100).
 
+## useStep
+
+```ts
+const shipping = checkout.useStep("shipping");
+
+shipping.data?.address; // typed by this step's schema
+shipping.errors.address; // the message for that field, or undefined
+shipping.next({ address: "1 Main St" });
+```
+
+One step of the flow `useStepperContext()` reads, for the component that renders
+that step. It is [`stepper.step(id)`](/docs/v9/solid/api/stepper#step), which lists
+its members.
+
+It returns a reactive object, like the stepper: do not destructure its state.
+What reads it only runs again when that step changes.
+
+`next` moves only while its step is the current one. Otherwise it resolves with
+`reason: "inactive"` and saves nothing.
+
 ## Provider
 
 ```tsx
@@ -79,7 +100,7 @@ each component reads the nearest one of its own definition.
 ## Types
 
 Everything `@stepperize/core` exports as a type is re-exported:
-`Stepper<S>`, `Options<S>`, `Snapshot<S>`, `Result<S>`, `Id<S>` and the rest.
+`Stepper<S>`, `StepHandle<S, I>`, `Options<S>`, `Snapshot<S>`, `Result<S>`, `Id<S>` and the rest.
 
 The props of the primitives are exported too: `RootProps<S>`,
 `ListProps<S, T>`, `ItemProps<S, T>`, `ContentProps<S, T>`, `ButtonProps<T>`

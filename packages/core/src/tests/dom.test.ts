@@ -1051,3 +1051,30 @@ describe("what screen readers hear about each step", () => {
 		expect([description.hasAttribute("id"), description.hasAttribute("aria-hidden")]).toEqual([false, false]);
 	});
 });
+
+describe("steps the path skips", () => {
+	it("hides their items, numbers the rest and skips them with the arrow keys", async () => {
+		const { flow, root } = serve(markup('aria-label="Sign up"'), {
+			when: { second: (data) => data.first === "more" },
+		});
+		const item = (step: string) => root.querySelector(`li[data-step="${step}"]`) as HTMLElement;
+		const tab = (step: string) => item(step).querySelector("button") as HTMLButtonElement;
+		expect([item("first").hidden, item("second").hidden, item("third").hidden]).toEqual([false, true, false]);
+		expect(tab("third").getAttribute("aria-posinset")).toBe("2");
+		expect(tab("third").getAttribute("aria-setsize")).toBe("2");
+		tab("first").focus();
+		await userEvent.keyboard("{ArrowRight}");
+		expect(document.activeElement).toBe(tab("third"));
+		flow.setData("first", "more");
+		expect(item("second").hidden).toBe(false);
+		expect(tab("third").getAttribute("aria-posinset")).toBe("3");
+	});
+
+	it("gives back a `hidden` the page wrote on an item", () => {
+		const { root, unbind } = serve(markup().replace('data-step="second">', 'data-step="second" hidden>'));
+		const item = root.querySelector('li[data-step="second"]') as HTMLElement;
+		expect(item.hidden).toBe(true);
+		unbind();
+		expect(item.hidden).toBe(true);
+	});
+});

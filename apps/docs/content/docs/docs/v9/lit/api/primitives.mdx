@@ -61,7 +61,8 @@ right-to-left layouts.
 html`<li ${s.item(step.id)}>…</li>`;
 ```
 
-One step: `data-state`, `data-invalid`, `data-disabled`. An id that is not in
+One step: `data-state`, `data-invalid`, `data-disabled`, and `hidden` while the
+step is not in the [path](/docs/v9/lit/guides/branching#the-path). An id that is not in
 the definition is a type error, and throws
 [SZ102](/docs/v9/core/errors#sz102) at runtime.
 
@@ -127,7 +128,9 @@ in `render()` on the server too.
 | Field | Type | Description |
 | --- | --- | --- |
 | `step` | `StepOf<S, I>` | The step with that id, with all its fields typed. |
-| `index` | `number` | Its position. |
+| `index` | `number` | Its position in `steps`. |
+| `position` | `number` | Its position in [`path`](/docs/v9/lit/guides/branching#the-path), or `-1` when it is not in it. |
+| `total` | `number` | How many steps `path` has. |
 | `state` | `"pending" \| "current" \| "complete"` | |
 | `invalid` | `boolean` | Its last validation failed and its data has not changed since. |
 | `disabled` | `boolean` | `goTo` would be refused right now. |

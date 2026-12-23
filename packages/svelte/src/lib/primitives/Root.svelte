@@ -20,6 +20,7 @@ import { isolate, setRoot } from "./context.svelte.js";
 let {
 	linear,
 	next,
+	when,
 	guard,
 	onChange,
 	onFinish,
@@ -38,7 +39,7 @@ const scope = useScope();
 const uid = $props.id();
 const id = `${uid}-`;
 const shared = useFlow(scope, () =>
-	defined({ linear, next, guard, onChange, onFinish, snapshot, step, onInvalidStep }),
+	defined({ linear, next, when, guard, onChange, onFinish, snapshot, step, onInvalidStep }),
 );
 share(scope, shared);
 

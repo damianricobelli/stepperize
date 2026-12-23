@@ -1,8 +1,10 @@
-import { defineStepper } from "@stepperize/react";
+import { defineStepper, type } from "@stepperize/react";
 import { ArrowRight, Check, User, Users } from "lucide-react";
 
+type AccountType = "personal" | "team";
+
 const onboarding = defineStepper([
-	{ id: "account", title: "Account type" },
+	{ id: "account", title: "Account type", schema: type<AccountType>() },
 	{ id: "profile", title: "Your profile" },
 	{ id: "team", title: "Invite team" },
 	{ id: "done", title: "All set" },
@@ -10,34 +12,18 @@ const onboarding = defineStepper([
 
 const { Stepper, useStepperContext } = onboarding;
 
-type AccountType = "personal" | "team";
-
-// The path through the flow is computed from an earlier answer: a "team"
-// account visits the invite step, a "personal" account skips it entirely.
-function pathFor(
-	type: AccountType,
-): ("account" | "profile" | "team" | "done")[] {
-	return type === "team"
-		? ["account", "profile", "team", "done"]
-		: ["account", "profile", "done"];
-}
-
 /**
- * Branching + dynamic flow paths: the account type chosen on the first step
- * decides which steps come next. The `next` map skips the team step, `prev()`
- * returns along the path actually taken, and the progress dots are rendered
- * from the same computed path.
+ * Conditional steps: the account type chosen on the first step decides whether
+ * the team step is part of the flow. `when` leaves it out as soon as the answer
+ * changes, and the progress dots render `stepper.path`.
  */
 export function ConditionalOnboardingBlock() {
 	return (
 		<Stepper.Root
 			aria-label="Onboarding"
 			linear
-			// A branch receives its own step's data, then the data of every step.
-			next={{
-				profile: (_data, flow) =>
-					flow.account === "personal" ? "done" : "team",
-			}}
+			// The step is part of the flow for as long as this holds.
+			when={{ team: (data) => data.account !== "personal" }}
 			className="w-full max-w-md rounded-xl border bg-background p-6 shadow-sm"
 		>
 			{() => <Inner />}
@@ -47,38 +33,37 @@ export function ConditionalOnboardingBlock() {
 
 function Inner() {
 	const stepper = useStepperContext();
-	const type = (stepper.data.account as AccountType | undefined) ?? "team";
-	const path = pathFor(type);
-	const pos = path.indexOf(stepper.current.id as (typeof path)[number]);
+	const { path, position } = stepper;
+	const account = stepper.data.account ?? "team";
 
 	return (
 		<>
-			{/* progress dots come from the *computed* path, so they shrink/grow with the branch */}
+			{/* one dot per step of the path, so they shrink and grow with the answer */}
 			<div className="flex items-center gap-1.5">
-				{path.map((id, i) => (
+				{path.map((step, i) => (
 					<span
-						key={id}
-						className={`h-1.5 flex-1 rounded-full transition-colors ${i <= pos ? "bg-primary" : "bg-muted"}`}
+						key={step.id}
+						className={`h-1.5 flex-1 rounded-full transition-colors ${i <= position ? "bg-primary" : "bg-muted"}`}
 					/>
 				))}
 			</div>
 			<p className="mt-3 text-xs text-muted-foreground">
-				Step {pos + 1} of {path.length}
-				{type === "personal" && " · team step skipped"}
+				Step {position + 1} of {path.length}
+				{account === "personal" && " · team step skipped"}
 			</p>
 
 			<div className="mt-4 min-h-40">
 				<Stepper.Content step="account" className="space-y-2">
 					<p className="text-sm font-semibold">How will you use the app?</p>
 					<Choice
-						active={type === "personal"}
+						active={account === "personal"}
 						icon={User}
 						title="Just me"
 						hint="A personal workspace"
 						onClick={() => stepper.setData("account", "personal")}
 					/>
 					<Choice
-						active={type === "team"}
+						active={account === "team"}
 						icon={Users}
 						title="With my team"
 						hint="Invite people to collaborate"
@@ -118,7 +103,7 @@ function Inner() {
 					</span>
 					<p className="text-sm font-medium">You're all set</p>
 					<p className="text-xs text-muted-foreground">
-						{type === "team"
+						{account === "team"
 							? "Your team workspace is ready."
 							: "Your personal workspace is ready."}
 					</p>
@@ -140,7 +125,7 @@ function Inner() {
 						onClick={() => stepper.next()}
 						className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
 					>
-						{path[pos + 1] === "done" ? "Finish" : "Continue"}
+						{path[position + 1]?.id === "done" ? "Finish" : "Continue"}
 						<ArrowRight className="size-4" />
 					</button>
 				</div>

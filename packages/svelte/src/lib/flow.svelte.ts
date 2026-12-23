@@ -1,4 +1,16 @@
-import { createStepper, type Flow, fail, type Options, type Step, type Stepper } from "@stepperize/core";
+import {
+	createStepper,
+	type Flow,
+	fail,
+	type Id,
+	included,
+	liveStep,
+	type Options,
+	type Step,
+	type StepHandle,
+	type Stepper,
+	untrackWhen,
+} from "@stepperize/core";
 import { getContext, setContext, untrack } from "svelte";
 import { createSubscriber } from "svelte/reactivity";
 import type { Scope } from "./scope.js";
@@ -16,7 +28,7 @@ export type Shared<S extends readonly Step[] = readonly Step[]> = {
 const ACTION_KEYS = ["next", "prev", "goTo", "setData", "validate", "reset", "restore"] as const;
 type Action = (typeof ACTION_KEYS)[number];
 const ACTIONS: ReadonlySet<PropertyKey> = new Set(ACTION_KEYS);
-type Query = "state" | "issues" | "canGoTo" | "match" | "snapshot";
+type Query = "state" | "issues" | "canGoTo" | "step" | "match" | "snapshot";
 type StateKey = Exclude<keyof Stepper<readonly Step[]>, Action | Query>;
 
 /**
@@ -36,6 +48,8 @@ function reactive<S extends readonly Step[]>(flow: Flow<S>): Omit<Shared<S>, "fl
 	// a derived only notifies when its own value changed. The view as a whole is one signal.
 	const current = $derived(view().current);
 	const index = $derived(view().index);
+	const path = $derived(view().path);
+	const position = $derived(view().position);
 	const isFirst = $derived(view().isFirst);
 	const isLinear = $derived(view().isLinear);
 	const isLast = $derived(view().isLast);
@@ -49,6 +63,8 @@ function reactive<S extends readonly Step[]>(flow: Flow<S>): Omit<Shared<S>, "fl
 		steps: () => steps,
 		current: () => current,
 		index: () => index,
+		path: () => path,
+		position: () => position,
 		isFirst: () => isFirst,
 		isLinear: () => isLinear,
 		isLast: () => isLast,
@@ -68,7 +84,7 @@ function reactive<S extends readonly Step[]>(flow: Flow<S>): Omit<Shared<S>, "fl
 			// a change: read the latest view directly, without creating a subscription.
 			if (!$effect.tracking()) return untrack(read)[key];
 			const field = state[key as StateKey];
-			// The queries (`state`, `issues`, `canGoTo`, `match`, `snapshot`) close over a whole view.
+			// The queries (`state`, `issues`, `canGoTo`, `step`, `match`, `snapshot`) close over a whole view.
 			return field ? field() : read()[key];
 		},
 		has: (_, key) => key in read(),
@@ -109,7 +125,17 @@ export function useFlow<S extends readonly Step[]>(
 		...scope.defaults,
 		...(typeof options === "function" ? options() : options),
 	});
-	const flow = createStepper(scope.steps, untrack(merged));
+	/** The flow evaluates `when` wherever it is read: untracked, so only the effect below follows what it reads. */
+	const given = (): Options<S> => {
+		const { when, ...rest } = merged();
+		return when ? { ...rest, when: untrackWhen(when, untrack) } : rest;
+	};
+	const flow = createStepper(scope.steps, untrack(given));
+	const face = reactive(flow);
+	const conditions = $derived.by(() => {
+		const { when } = merged();
+		return when ? included(scope.steps, when, face.view().data) : "";
+	});
 	// Effects do not run on the server: options are applied once mounted and after every
 	// later change, like every other binding. Following `step` calls back into the owner,
 	// so the first time waits for the mount. Later changes are applied before the effects
@@ -117,7 +143,8 @@ export function useFlow<S extends readonly Step[]>(
 	let mounted = false;
 	try {
 		$effect.pre(() => {
-			const next = merged();
+			const next = given();
+			void conditions;
 			if (mounted) untrack(() => flow.setOptions(next));
 		});
 	} catch (error) {
@@ -130,10 +157,10 @@ export function useFlow<S extends readonly Step[]>(
 	}
 	$effect(() => {
 		mounted = true;
-		untrack(() => flow.setOptions(merged()));
+		untrack(() => flow.setOptions(given()));
 		return () => flow.destroy();
 	});
-	return { flow, ...reactive(flow) };
+	return { flow, ...face };
 }
 
 export const share = <S extends readonly Step[]>(scope: Scope<S>, shared: Shared<S>) => setContext(scope.key, shared);
@@ -142,6 +169,16 @@ export function useShared<S extends readonly Step[]>(scope: Scope<S>): Shared<S>
 	return (
 		(getContext(scope.key) as Shared<S> | undefined) ??
 		fail("SZ100", "Missing Provider. Wrap the tree in this flow's Provider or Stepper.Root.")
+	);
+}
+
+/** One step of the shared flow. Its state is one derived, which only changes when the step does. */
+export function useStep<S extends readonly Step[], I extends Id<S>>(scope: Scope<S>, id: I): StepHandle<S, I> {
+	const { flow, view } = useShared(scope);
+	const handle = $derived(view().step(id));
+	return liveStep(
+		() => ($effect.tracking() ? handle : flow.step(id)),
+		untrack(() => flow.step(id)),
 	);
 }
 

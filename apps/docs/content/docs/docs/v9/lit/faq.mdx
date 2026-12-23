@@ -186,8 +186,8 @@ updated() {
 
 ## Can a flow skip steps or have more than one ending?
 
-Yes. The `next` option decides where each step leads from its data, and a
-`null` entry ends the flow at that step. See
+Yes. The `when` option says which steps are part of the flow, and `next` where
+each step leads; a `null` entry ends the flow at that step. See
 [Branching](/docs/v9/lit/guides/branching); the options are the same here.
 
 ## Can the same step appear twice?

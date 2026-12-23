@@ -215,9 +215,9 @@ and [Saving and resuming](/docs/v9/react/guides/persistence).
 
 ## Can a flow skip steps or have more than one ending?
 
-Yes. The `next` option decides where each step leads from its data, and a
-`null` entry ends the flow at that step. The panels of skipped steps stay
-hidden and their items keep `data-state="pending"`. See
+Yes. The `when` option says which steps are part of the flow, and `next` where
+each step leads; a `null` entry ends the flow at that step. Render every step:
+the items and panels of the steps that do not apply are `hidden`. See
 [Branching](/docs/v9/react/guides/branching).
 
 ## How do I reset the whole flow?

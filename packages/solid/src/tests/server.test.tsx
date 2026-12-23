@@ -123,3 +123,19 @@ it("renderToStream sends the fallback first, then the resumed flow", async () =>
 	const html = chunks.join("");
 	expect(html).toMatch(/aria-current="step"[^>]*>.*?Third/);
 });
+
+it("renders the path on the server", () => {
+	const flow = defineStepper([{ id: "login" }, { id: "account" }, { id: "done" }]);
+	function Account() {
+		const account = flow.useStep("account");
+		return <i>{account.state}</i>;
+	}
+	const html = renderToString(() => (
+		<flow.Stepper.Root when={{ login: () => false }}>
+			<flow.Stepper.List>{(_step) => <flow.Stepper.Item />}</flow.Stepper.List>
+			<Account />
+		</flow.Stepper.Root>
+	));
+	expect(html.match(/data-step="\w+"/g)).toEqual(['data-step="account"', 'data-step="done"']);
+	expect(html).toMatch(/<i[^>]*>current<\/i>/);
+});

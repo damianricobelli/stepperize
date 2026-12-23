@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { render } from "svelte/server";
 import { expect, it, vi } from "vitest";
+import OwnItems from "./fixtures/OwnItems.svelte";
 import Scenario from "./fixtures/Scenario.svelte";
 
 it("renders the stepper and the primitives on the server without browser globals or callbacks", () => {
@@ -28,4 +29,9 @@ it("renders the stepper and the primitives on the server without browser globals
 	expect(onInvalidStep).not.toHaveBeenCalled();
 	errors.mockRestore();
 	warnings.mockRestore();
+});
+
+it("hides the items the path skips on the server", () => {
+	const { body } = render(OwnItems);
+	expect(body.match(/<li[^>]*>/g)?.map((item) => /\shidden/.test(item))).toEqual([true, false, true, false]);
 });

@@ -277,7 +277,7 @@ in dependency arrays and selectors.
 | `stepper.is("review")` | `stepper.current.id === "review"` |
 | `stepper.canPrev` | `!stepper.isFirst && !stepper.isPending` |
 | `stepper.canNext` | `!stepper.isPending` if the last step should finish the flow; otherwise `!stepper.isLast && !stepper.isPending` |
-| `isFirst`, `isLast`, `progress` | Unchanged. `isLast` now means "`next()` finishes the flow", so it knows about branches |
+| `isFirst`, `isLast`, `progress` | Unchanged. `isLast` now means "`next()` finishes the flow", so it knows about branches; all three follow the [path](/docs/v9/react/guides/branching#the-path) |
 
 ### Navigation options
 

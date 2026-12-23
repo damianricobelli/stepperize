@@ -67,6 +67,7 @@ describe("moving", () => {
 
 	it("throws a coded error for unknown ids and invalid step lists", () => {
 		expect(() => createStepper([])).toThrow(/SZ103/);
+		// @ts-expect-error a repeated id is a type error too
 		expect(() => createStepper([{ id: "a" }, { id: "a" }])).toThrow(/SZ103.*Duplicate/);
 		const flow = createStepper([{ id: "a" }]);
 		expect(() => flow.setData("zzz" as "a", 1)).toThrow(/SZ102/);
@@ -534,6 +535,20 @@ describe("editing a complete step", () => {
 		while (result.accepted && result.to !== "review") result = await flow.next();
 		expect(flow.current.id).toBe("review");
 		expect(flow.snapshot().complete).toEqual(["name", "plan"]);
+	});
+
+	it("returns to it instead of finishing, when it was edited from a later step of a linear flow", async () => {
+		const onFinish = vi.fn();
+		const flow = createStepper([{ id: "a" }, { id: "b" }, { id: "c" }], { linear: true, onFinish });
+		await flow.next(1);
+		await flow.next(2);
+		expect(flow.isLast).toBe(true);
+		flow.setData("b", 3);
+		expect(flow.isLast).toBe(false);
+		await expect(flow.next(4)).resolves.toMatchObject({ to: "b" });
+		await flow.next();
+		await expect(flow.next()).resolves.toMatchObject({ to: null });
+		expect(onFinish).toHaveBeenCalledWith({ a: 1, b: 3, c: 4 }, expect.anything());
 	});
 
 	it("drops completion when next(data) is rejected", async () => {

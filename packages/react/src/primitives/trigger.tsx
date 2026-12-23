@@ -86,8 +86,8 @@ export function createTrigger<S extends readonly Step[]>(scope: Scope<S>): Compo
 						tabIndex: current && !disabled ? 0 : -1,
 						"aria-selected": current,
 						"aria-controls": panelId(ui, id),
-						"aria-posinset": item.index + 1,
-						"aria-setsize": scope.steps.length,
+						"aria-posinset": item.position + 1 || undefined,
+						"aria-setsize": item.total,
 					}
 				: {}),
 			onClick: (e: React.MouseEvent<HTMLButtonElement>) => {

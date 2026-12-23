@@ -1,5 +1,5 @@
 import type { Step } from "@stepperize/core";
-import { reportError } from "@stepperize/core/primitives";
+import { navBits, reportError } from "@stepperize/core/primitives";
 import React from "react";
 import { type Scope, useCommitEffect } from "../definition";
 import {
@@ -72,13 +72,7 @@ export function createNav<S extends readonly Step[]>(
 		const flow = scope.useShared();
 		const ref = useDevRef(name, render, forwardedRef);
 		// bit 0: there is somewhere to go; bit 1: a move is running; bit 2: the flow finished, so `next()` has nothing to do.
-		const bits = scope.useSelect(
-			flow,
-			(s) =>
-				(dir === "next" || s.index > 0 || s.snapshot().history.length ? 1 : 0) |
-				(s.isPending ? 2 : 0) |
-				(dir === "next" && s.isFinished ? 4 : 0),
-		);
+		const bits = scope.useSelect(flow, (s) => navBits(s, dir));
 		const pending = !!(bits & 2);
 		const idle = bits > 1;
 		// The edge disables natively. A running move or a finished flow does not: the clicked button keeps focus,

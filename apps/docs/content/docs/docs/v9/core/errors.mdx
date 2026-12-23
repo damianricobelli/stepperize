@@ -234,7 +234,7 @@ None of them call it during server rendering.
 ## SZ103
 
 **Error.** The list of steps is not valid: it is empty, or two steps share an
-`id`.
+`id`. TypeScript reports a repeated literal `id` too.
 
 It is thrown when a flow is created from the list, not by `defineStepper`:
 by `createStepper`, `definition.create()`, and by whatever creates a flow for a

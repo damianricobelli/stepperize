@@ -1,4 +1,13 @@
-import { createStepper, type Flow, fail, type Options, type Step, type Stepper } from "@stepperize/core";
+import {
+	createStepper,
+	type Flow,
+	fail,
+	type Id,
+	type Options,
+	type Step,
+	type StepHandle,
+	type Stepper,
+} from "@stepperize/core";
 import React from "react";
 
 /** Layout effects warn on the server; a passive effect is equivalent there. */
@@ -22,6 +31,12 @@ export type Definition<S extends readonly Step[]> = {
 		(): Stepper<S>;
 		<T>(selector: (stepper: Stepper<S>) => T): T;
 	};
+	/**
+	 * One step of the flow of the nearest `Provider` or `Stepper.Root`, typed
+	 * with its own data: what the component that renders that step needs. It only
+	 * re-renders for that step.
+	 */
+	useStep: <I extends Id<S>>(id: I) => StepHandle<S, I>;
 	/** Share one flow with every component below. */
 	Provider: (props: ProviderProps<S>) => React.ReactElement;
 };
@@ -87,6 +102,7 @@ export function createDefinition<const S extends readonly Step[]>(steps: S, defa
 		},
 		useStepperContext: <T>(selector: (stepper: Stepper<S>) => T = identity as never) =>
 			useSelect(useShared(), selector),
+		useStep: (id) => useSelect(useShared(), (s) => s.step(id)),
 		Provider: ({ children, ...options }) =>
 			React.createElement(FlowContext.Provider, { value: useFlow(options) }, children),
 	};

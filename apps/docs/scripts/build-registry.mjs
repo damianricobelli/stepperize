@@ -22,6 +22,8 @@ const OUT_DIR = resolve(ROOT, "public/r");
 
 const HOMEPAGE = "https://stepperize.com";
 const STEPPERIZE_VERSION = "@stepperize/react@^9.0.0"; // The blocks are written against the v9 API.
+/** Blocks that use an API added after 9.0. */
+const NEWER_VERSION = { "conditional-onboarding": "@stepperize/react@^9.3.0" }; // `when`, `path` and `type`
 
 // Catalog is the single source of truth (src/lib/blocks/catalog.mjs); the same
 // file drives the docs gallery, so registry items can never drift from previews.
@@ -65,7 +67,7 @@ function buildItem({
 	const sourceContent = readFileSync(abs, "utf8");
 	const content = withDefaultExport(withClientDirective(sourceContent), source);
 
-	const dependencies = [STEPPERIZE_VERSION];
+	const dependencies = [NEWER_VERSION[name] ?? STEPPERIZE_VERSION];
 	if (content.includes('from "lucide-react"')) dependencies.push("lucide-react");
 	if (content.includes('from "zod"')) dependencies.push("zod");
 

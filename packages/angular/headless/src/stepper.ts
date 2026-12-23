@@ -14,7 +14,19 @@ import {
 	untracked,
 	type WritableSignal,
 } from "@angular/core";
-import { createStepper, type Flow, fail, type Options, type Step, type Stepper } from "@stepperize/core";
+import {
+	createStepper,
+	type Flow,
+	fail,
+	type Id,
+	included,
+	type Options,
+	type Step,
+	type StepHandle,
+	type Stepper,
+	type UniqueStepIds,
+	untrackWhen,
+} from "@stepperize/core";
 
 /** A value, or a function that returns it and is read again when the signals it uses change. */
 export type MaybeGetter<T> = T | (() => T);
@@ -55,6 +67,15 @@ export type Definition<S extends readonly Step[]> = {
 	provideStepper: (options?: MaybeGetter<Options<S> | undefined>) => Provider;
 	/** The flow of the nearest `provideStepper()` or `stepperRoot` of this definition. */
 	injectStepperContext: () => StepperRef<S>;
+	/**
+	 * One step of that flow, typed with its own data: what the component that
+	 * renders the step needs. A signal that only changes when the step does.
+	 *
+	 * @example
+	 * profile = signup.injectStep("profile");
+	 * // template: {{ profile().errors.name }}
+	 */
+	injectStep: <I extends Id<S>>(id: I) => Signal<StepHandle<S, I>>;
 };
 
 /**
@@ -78,7 +99,10 @@ type Owned = { [OWNER]?: object };
 // `ngDevMode` is a global Angular defines; production builds replace it with `false`.
 declare const ngDevMode: unknown;
 
-export function defineStepper<const S extends readonly Step[]>(steps: S, defaults: Options<S> = {}): Definition<S> {
+export function defineStepper<const S extends readonly Step[] & UniqueStepIds<S>>(
+	steps: S,
+	defaults: Options<S> = {},
+): Definition<S> {
 	const owner = {};
 
 	function stamp(ref: Signal<Stepper<S>>, flow: () => Flow<S>): StepperRef<S> {
@@ -111,6 +135,9 @@ export function defineStepper<const S extends readonly Step[]>(steps: S, default
 				get next() {
 					return untracked(latest).next;
 				},
+				get when() {
+					return untrackWhen(untracked(latest).when, untracked);
+				},
 				get guard() {
 					return untracked(latest).guard;
 				},
@@ -126,7 +153,13 @@ export function defineStepper<const S extends readonly Step[]>(steps: S, default
 			}) satisfies Options<S>;
 
 		let state:
-			| { flow: Flow<S>; view: WritableSignal<Stepper<S>>; linear: boolean; step: Options<S>["step"] }
+			| {
+					flow: Flow<S>;
+					view: WritableSignal<Stepper<S>>;
+					linear: boolean;
+					step: Options<S>["step"];
+					conditions: string;
+			  }
 			| undefined;
 		/** Bumped when the flow is created outside the stepper signal, which may hold an earlier failure. */
 		const created = signal(0);
@@ -140,14 +173,20 @@ export function defineStepper<const S extends readonly Step[]>(steps: S, default
 				const flow = createStepper(steps, live(initial.linear, initial.step, initial.snapshot));
 				const view = signal(flow.get());
 				flow.subscribe(() => view.set(flow.get()));
-				return { flow, view, linear: !!initial.linear, step: flow.current.id };
+				return { flow, view, linear: !!initial.linear, step: flow.current.id, conditions: "" };
 			});
 			if (!reading) untracked(() => created.update((count) => count + 1));
 			return state;
 		}
-		function apply(linear: boolean, step: Options<S>["step"]) {
+		/** What the conditions of `when` say, tracked: the path follows a signal they read. */
+		const conditions = () => {
+			const { when } = latest();
+			return when ? included(steps, when, ensure().view().data) : "";
+		};
+		function apply(linear: boolean, step: Options<S>["step"], conditions: string) {
 			const current = ensure();
-			if (linear === current.linear && step === current.step) return;
+			if (linear === current.linear && step === current.step && conditions === current.conditions) return;
+			current.conditions = conditions;
 			current.linear = linear;
 			current.step = step;
 			current.flow.setOptions(live(linear, step));
@@ -160,7 +199,8 @@ export function defineStepper<const S extends readonly Step[]>(steps: S, default
 			const next = latest();
 			const linear = !!next.linear;
 			const step = browser ? next.step : untracked(() => ensure().step);
-			untracked(() => apply(linear, step));
+			const now = conditions();
+			untracked(() => apply(linear, step, now));
 		});
 		inject(DestroyRef).onDestroy(() => state?.flow.destroy());
 
@@ -170,9 +210,13 @@ export function defineStepper<const S extends readonly Step[]>(steps: S, default
 			try {
 				const current = ensure();
 				// Read the stepper right after changing `linear` and it already applies: `canGoTo` and
-				// `isLinear` are part of the view. Changing it publishes a view, never calls back.
+				// `isLinear` are part of the view. So is the path, which `when` decides. Changing them
+				// publishes a view, never calls back.
 				const linear = !!latest().linear;
-				if (linear !== current.linear) untracked(() => apply(linear, current.step));
+				const now = conditions();
+				if (linear !== current.linear || now !== current.conditions) {
+					untracked(() => apply(linear, current.step, now));
+				}
 				return current.view();
 			} finally {
 				reading = false;
@@ -228,5 +272,10 @@ export function defineStepper<const S extends readonly Step[]>(steps: S, default
 			},
 		}),
 		injectStepperContext,
+		injectStep: (id) => {
+			if (typeof ngDevMode === "undefined" || ngDevMode) assertInInjectionContext(injectStepperContext);
+			const stepper = injectStepperContext();
+			return computed(() => stepper().step(id));
+		},
 	};
 }

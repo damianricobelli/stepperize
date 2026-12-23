@@ -42,7 +42,7 @@ const result = await stepper.next(values);
 if (result.accepted) {
   result.to; // the new step id, or null when the flow finished
 } else {
-  result.reason; // "invalid" | "guard" | "policy" | "pending" | "boundary" | "finished" | "cancelled"
+  result.reason; // "invalid" | "guard" | "policy" | "inactive" | "pending" | "boundary" | "finished" | "cancelled"
 }
 ```
 
@@ -52,7 +52,7 @@ const result = await this.stepper().next(values);
 if (result.accepted) {
   result.to; // the new step id, or null when the flow finished
 } else {
-  result.reason; // "invalid" | "guard" | "policy" | "pending" | "boundary" | "finished" | "cancelled"
+  result.reason; // "invalid" | "guard" | "policy" | "inactive" | "pending" | "boundary" | "finished" | "cancelled"
 }
 ```
 
@@ -62,7 +62,7 @@ const result = await this.stepper.value.next(values);
 if (result.accepted) {
   result.to; // the new step id, or null when the flow finished
 } else {
-  result.reason; // "invalid" | "guard" | "policy" | "pending" | "boundary" | "finished" | "cancelled"
+  result.reason; // "invalid" | "guard" | "policy" | "inactive" | "pending" | "boundary" | "finished" | "cancelled"
 }
 ```
 
@@ -72,7 +72,7 @@ const result = await flow.next(values);
 if (result.accepted) {
   result.to; // the new step id, or null when the flow finished
 } else {
-  result.reason; // "invalid" | "guard" | "policy" | "pending" | "boundary" | "finished" | "cancelled"
+  result.reason; // "invalid" | "guard" | "policy" | "inactive" | "pending" | "boundary" | "finished" | "cancelled"
 }
 ```
 
@@ -95,27 +95,28 @@ They skip validation and go straight to the guard.
 
 | Move | Target | Refused with |
 | --- | --- | --- |
-| `prev()` | The step you came from. Without a path to walk back, the previous step in the list. | `boundary` when there is nowhere to go. |
-| `goTo(id)` | The step you name. | `policy` when the flow is [`linear`](/docs/v9/:framework/guides/navigation#linear-flows) and the step is not reachable yet. |
+| `prev()` | The step you came from. Without a history to walk back, the previous step that applies. | `boundary` when there is nowhere to go. |
+| `goTo(id)` | The step you name. | `policy` when the flow is [`linear`](/docs/v9/:framework/guides/navigation#linear-flows) and the step is not reachable yet, or when [`when`](/docs/v9/:framework/api/options#when) leaves it out. |
 
 `goTo` to the step you are already on resolves as accepted and does nothing.
 `goTo` with an id that is not in the definition throws
 [SZ102](/docs/v9/core/errors#sz102).
 
-### The path, and how prev() uses it
+### The history, and how prev() uses it
 
 The flow remembers the steps walked to reach the current one. `next` and
-`goTo` add the step being left; going back to a step that is on the path
-removes everything after it. A flow made with `create()` shows it without a
+`goTo` add the step being left; going back to a step that is in it
+removes everything after it. This is the `history` of the snapshot; the steps
+still ahead are in [`stepper.path`](/docs/v9/:framework/guides/branching#the-path). A flow made with `create()` shows it without a
 component, and behaves the same in every framework:
 
 ```ts
 const flow = checkout.create(); // shipping, payment, review
 
-await flow.next(); // at payment   path: shipping
-await flow.next(); // at review    path: shipping, payment
-await flow.goTo("shipping"); // at shipping  path: (empty)
-await flow.goTo("review"); // at review    path: shipping
+await flow.next(); // at payment   history: shipping
+await flow.next(); // at review    history: shipping, payment
+await flow.goTo("shipping"); // at shipping  history: (empty)
+await flow.goTo("review"); // at review    history: shipping
 await flow.prev(); // at shipping: where you came from, not "payment"
 ```
 
