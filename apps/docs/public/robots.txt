@@ -1,5 +1,8 @@
 # https://www.robotstxt.org/robotstxt.html
+# A crawler named in its own group ignores the "*" group, so they share one.
 User-agent: *
+User-agent: GPTBot
+User-agent: ClaudeBot
 Allow: /
 # Search results are not pages. Social images (/api/og) stay allowed, so
 # link previews can fetch them.
@@ -11,11 +14,10 @@ Disallow: /api/search
 #   /docs/v9/<framework>/llms-full.txt      every page of one framework in one file
 #   /llms-full.txt                          every current page of every framework
 #   /docs/<any page>.md                     one page as markdown
+#   /blocks.md, /blocks/<id>.md             the Blocks, with their source (React only)
 #   /studio.md                              Stepper Studio guide for agents (React only)
-User-agent: GPTBot
-Allow: /
+#   /.well-known/agent-skills/index.json    the Stepperize skill for coding agents
+#   /.well-known/ai-catalog.json            what the site offers to agents
+# Every page also answers "Accept: text/markdown" with its markdown.
 
-User-agent: ClaudeBot
-Allow: /
-
-Sitemap: https://stepperize.com/sitemap.xml
+Sitemap: https://www.stepperize.com/sitemap.xml

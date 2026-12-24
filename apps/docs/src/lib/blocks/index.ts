@@ -7,6 +7,7 @@ import {
 	UserPlus,
 	Workflow,
 } from "lucide-react";
+import { SITE } from "@/lib/site";
 import type {
 	BlockCategory,
 	BlockDifficulty,
@@ -23,7 +24,7 @@ export { BLOCK_COMPONENTS, BLOCKS, CATEGORIES };
  * In production this must be the deployed docs domain so `shadcn add` and
  * "Open in v0" can fetch the item. Shared with the docs `BlockActions`.
  */
-export const REGISTRY_BASE = "https://stepperize.com";
+export const REGISTRY_BASE = SITE.url;
 
 export const PACKAGE_MANAGERS = [
 	{ id: "npm", label: "npm", exec: "npx" },

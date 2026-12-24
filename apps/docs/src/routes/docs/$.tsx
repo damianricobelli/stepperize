@@ -264,6 +264,7 @@ const loadDocsPage = createServerFn({ method: "GET" })
 					: undefined,
 			full: page.data.full,
 			lastModified: page.data.lastModified?.toISOString(),
+			markdownUrl: `${getCanonicalDocsPath(data.slugs)}.md`,
 			pageTree: await source.serializePageTree(pageTree),
 			version: getDocsVersion(data.slugs),
 			path: page.path,

@@ -1,7 +1,7 @@
 # Stepperize Docs
 
 This app powers the Stepperize documentation site at
-[stepperize.com](https://stepperize.com).
+[stepperize.com](https://www.stepperize.com).
 
 It includes the marketing landing page, versioned docs, migration guides,
 interactive examples, a block gallery, Studio, the markdown endpoints for
@@ -167,7 +167,14 @@ Routes live in `src/routes`.
 - `/studio` renders Studio; `/studio.md` and `/r/studio.*` serve it to agents
   and to the shadcn CLI.
 - `/changelog` redirects to the changelog of the current version.
-- `/llms.txt`, `/llms-full.txt` and `/llms.mdx/...` serve the docs as markdown.
+- `/llms.txt`, `/llms-full.txt`, `/docs/v9/{framework}/llms.txt` (and
+  `llms-full.txt`) and `/llms.mdx/...` serve the docs as markdown. Every page
+  also has its own: `{page}.md`, `/index.md`, `/blocks.md`, `/blocks/{id}.md`.
+  A request for the page with `Accept: text/markdown` gets the same file
+  (`src/lib/markdown-negotiation.ts`).
+- `/.well-known/agent-skills/...` and `/.well-known/ai-catalog.json` publish
+  the agent skill. It is written by hand in `skills/stepperize/SKILL.md`, at
+  the root of the repository: update it when the public API changes.
 - `/api/search` and `/api/og` support search and Open Graph images.
 - `/sitemap.xml` is generated from the docs route data.
 

@@ -89,7 +89,7 @@ Keep field state in the form library. On submit, await stepper.next(values): it 
 
 ## Documentation
 
-Each framework has its own docs at /docs/v9/<framework> (react, vue, svelte, solid, angular, lit, html, core). The concept pages live in the React docs and apply to every binding:
+Each framework has its own docs at /docs/v9/<framework> (react, vue, svelte, solid, angular, lit, html, core), and every page is markdown at its URL plus `.md`. The concept pages live in the React docs and apply to every binding:
 
 - /docs/v9/react/first-stepper: a complete first flow (each framework has its own first-stepper page)
 - /docs/v9/react/concepts/moves: next, prev, goTo and their results

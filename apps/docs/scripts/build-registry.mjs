@@ -20,7 +20,7 @@ const ROOT = resolve(__dirname, "..");
 const BLOCKS_DIR = "src/components/blocks";
 const OUT_DIR = resolve(ROOT, "public/r");
 
-const HOMEPAGE = "https://stepperize.com";
+const HOMEPAGE = "https://www.stepperize.com";
 const STEPPERIZE_VERSION = "@stepperize/react@^9.0.0"; // The blocks are written against the v9 API.
 /** Blocks that use an API added after 9.0. */
 const NEWER_VERSION = { "conditional-onboarding": "@stepperize/react@^9.3.0" }; // `when`, `path` and `type`

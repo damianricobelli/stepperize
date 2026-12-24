@@ -25,7 +25,7 @@ Requires React 18 or 19. For another framework, install `@stepperize/vue`,
 `@stepperize/svelte`, `@stepperize/solid`, `@stepperize/angular` or
 `@stepperize/lit`; for plain HTML, `@stepperize/core` and its
 `@stepperize/core/dom` entry. The documentation is at
-[stepperize.com](https://stepperize.com/docs).
+[stepperize.com](https://www.stepperize.com/docs).
 
 ## Quick start
 
@@ -269,7 +269,12 @@ pnpm --filter docs dev
 
 ## Documentation
 
-Read the full docs at [stepperize.com](https://stepperize.com).
+Read the full docs at [stepperize.com](https://www.stepperize.com).
+
+For coding agents, install the skill with
+`npx skills add damianricobelli/stepperize`, or point them at
+[stepperize.com/llms.txt](https://www.stepperize.com/llms.txt). Every page is also
+markdown at its URL plus `.md`.
 
 The docs app lives in `apps/docs` and is built with TanStack Start, TanStack
 Router, Fumadocs, MDX, Tailwind CSS, and a generated shadcn registry for the

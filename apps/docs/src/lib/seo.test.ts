@@ -34,7 +34,7 @@ describe("SEO and OG image boundary", () => {
 		const twitterImage = metaContent(result.meta, "name", "twitter:image");
 
 		expect(ogImage).toBe(twitterImage);
-		expect(ogImage).toContain(`https://stepperize.com${OG_IMAGE.path}?`);
+		expect(ogImage).toContain(`https://www.stepperize.com${OG_IMAGE.path}?`);
 		expect(ogImage).toContain("variant=article");
 		expect(ogImage).not.toContain("logo512.png");
 	});
@@ -182,7 +182,7 @@ describe("SEO and OG image boundary", () => {
 
 		expect(
 			parseOgImageRequest(
-				"https://stepperize.com/api/og?title=Wizard%20%26amp%3B%20flows&description=Use%20%26%2338%3B%20reuse",
+				"https://www.stepperize.com/api/og?title=Wizard%20%26amp%3B%20flows&description=Use%20%26%2338%3B%20reuse",
 			),
 		).toMatchObject({
 			title: "Wizard and flows",
@@ -193,7 +193,7 @@ describe("SEO and OG image boundary", () => {
 	it("replaces double-escaped ampersands in OG image copy", () => {
 		expect(
 			parseOgImageRequest(
-				"https://stepperize.com/api/og?title=Forms%20%26amp%3Bamp%3B%20onboarding&description=Review%20%26amp%3Bamp%3B%20finish",
+				"https://www.stepperize.com/api/og?title=Forms%20%26amp%3Bamp%3B%20onboarding&description=Review%20%26amp%3Bamp%3B%20finish",
 			),
 		).toMatchObject({
 			title: "Forms and onboarding",
@@ -203,7 +203,7 @@ describe("SEO and OG image boundary", () => {
 
 	it("parses OG image URLs after HTML attribute escaping", () => {
 		const escapedUrl =
-			"https://stepperize.com/api/og?title=Forms%20%26%20onboarding&amp;description=Typed%20flows&amp;section=Docs&amp;variant=article";
+			"https://www.stepperize.com/api/og?title=Forms%20%26%20onboarding&amp;description=Typed%20flows&amp;section=Docs&amp;variant=article";
 
 		expect(parseOgImageRequest(escapedUrl)).toEqual({
 			title: "Forms and onboarding",

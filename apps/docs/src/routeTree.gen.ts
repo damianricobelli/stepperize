@@ -11,13 +11,16 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BlocksRouteImport } from './routes/blocks'
+import { Route as BlocksDotmdRouteImport } from './routes/blocks[.]md'
 import { Route as ChangelogRouteImport } from './routes/changelog'
 import { Route as DocsRouteImport } from './routes/docs'
+import { Route as IndexDotmdRouteImport } from './routes/index[.]md'
 import { Route as LlmsFullDottxtRouteImport } from './routes/llms-full[.]txt'
 import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StudioRouteImport } from './routes/studio'
 import { Route as StudioDotmdRouteImport } from './routes/studio[.]md'
+import { Route as DotwellKnownAiCatalogDotjsonRouteImport } from './routes/[.]well-known/ai-catalog[.]json'
 import { Route as ApiOgRouteImport } from './routes/api/og'
 import { Route as ApiSearchRouteImport } from './routes/api/search'
 import { Route as BlocksIndexRouteImport } from './routes/blocks/index'
@@ -27,8 +30,10 @@ import { Route as ChangelogSplatRouteImport } from './routes/changelog/$'
 import { Route as DocsIndexRouteImport } from './routes/docs/index'
 import { Route as DocsSplatRouteImport } from './routes/docs/$'
 import { Route as LlmsDotmdxSplatRouteImport } from './routes/llms[.]mdx.$'
+import { Route as DotwellKnownAgentSkillsIndexDotjsonRouteImport } from './routes/[.]well-known/agent-skills/index[.]json'
 import { Route as RStudioConfigRouteImport } from './routes/r/studio.$config'
 import { Route as RStudioSchemaDotjsonRouteImport } from './routes/r/studio.schema[.]json'
+import { Route as DotwellKnownAgentSkillsStepperizeSKILLDotmdRouteImport } from './routes/[.]well-known/agent-skills/stepperize/SKILL[.]md'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +45,11 @@ const BlocksRoute = BlocksRouteImport.update({
   path: '/blocks',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BlocksDotmdRoute = BlocksDotmdRouteImport.update({
+  id: '/blocks.md',
+  path: '/blocks.md',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ChangelogRoute = ChangelogRouteImport.update({
   id: '/changelog',
   path: '/changelog',
@@ -48,6 +58,11 @@ const ChangelogRoute = ChangelogRouteImport.update({
 const DocsRoute = DocsRouteImport.update({
   id: '/docs',
   path: '/docs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IndexDotmdRoute = IndexDotmdRouteImport.update({
+  id: '/index.md',
+  path: '/index.md',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LlmsFullDottxtRoute = LlmsFullDottxtRouteImport.update({
@@ -75,6 +90,12 @@ const StudioDotmdRoute = StudioDotmdRouteImport.update({
   path: '/studio.md',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownAiCatalogDotjsonRoute =
+  DotwellKnownAiCatalogDotjsonRouteImport.update({
+    id: '/.well-known/ai-catalog.json',
+    path: '/.well-known/ai-catalog.json',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiOgRoute = ApiOgRouteImport.update({
   id: '/api/og',
   path: '/api/og',
@@ -120,6 +141,12 @@ const LlmsDotmdxSplatRoute = LlmsDotmdxSplatRouteImport.update({
   path: '/llms.mdx/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownAgentSkillsIndexDotjsonRoute =
+  DotwellKnownAgentSkillsIndexDotjsonRouteImport.update({
+    id: '/.well-known/agent-skills/index.json',
+    path: '/.well-known/agent-skills/index.json',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const RStudioConfigRoute = RStudioConfigRouteImport.update({
   id: '/r/studio/$config',
   path: '/r/studio/$config',
@@ -130,17 +157,26 @@ const RStudioSchemaDotjsonRoute = RStudioSchemaDotjsonRouteImport.update({
   path: '/r/studio/schema.json',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownAgentSkillsStepperizeSKILLDotmdRoute =
+  DotwellKnownAgentSkillsStepperizeSKILLDotmdRouteImport.update({
+    id: '/.well-known/agent-skills/stepperize/SKILL.md',
+    path: '/.well-known/agent-skills/stepperize/SKILL.md',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/blocks': typeof BlocksRouteWithChildren
+  '/blocks.md': typeof BlocksDotmdRoute
   '/changelog': typeof ChangelogRouteWithChildren
   '/docs': typeof DocsRouteWithChildren
+  '/index.md': typeof IndexDotmdRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/studio': typeof StudioRoute
   '/studio.md': typeof StudioDotmdRoute
+  '/.well-known/ai-catalog.json': typeof DotwellKnownAiCatalogDotjsonRoute
   '/api/og': typeof ApiOgRoute
   '/api/search': typeof ApiSearchRoute
   '/blocks/$blockId': typeof BlocksBlockIdRoute
@@ -150,16 +186,21 @@ export interface FileRoutesByFullPath {
   '/blocks/': typeof BlocksIndexRoute
   '/changelog/': typeof ChangelogIndexRoute
   '/docs/': typeof DocsIndexRoute
+  '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/r/studio/$config': typeof RStudioConfigRoute
   '/r/studio/schema.json': typeof RStudioSchemaDotjsonRoute
+  '/.well-known/agent-skills/stepperize/SKILL.md': typeof DotwellKnownAgentSkillsStepperizeSKILLDotmdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/blocks.md': typeof BlocksDotmdRoute
+  '/index.md': typeof IndexDotmdRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/studio': typeof StudioRoute
   '/studio.md': typeof StudioDotmdRoute
+  '/.well-known/ai-catalog.json': typeof DotwellKnownAiCatalogDotjsonRoute
   '/api/og': typeof ApiOgRoute
   '/api/search': typeof ApiSearchRoute
   '/blocks/$blockId': typeof BlocksBlockIdRoute
@@ -169,20 +210,25 @@ export interface FileRoutesByTo {
   '/blocks': typeof BlocksIndexRoute
   '/changelog': typeof ChangelogIndexRoute
   '/docs': typeof DocsIndexRoute
+  '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/r/studio/$config': typeof RStudioConfigRoute
   '/r/studio/schema.json': typeof RStudioSchemaDotjsonRoute
+  '/.well-known/agent-skills/stepperize/SKILL.md': typeof DotwellKnownAgentSkillsStepperizeSKILLDotmdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/blocks': typeof BlocksRouteWithChildren
+  '/blocks.md': typeof BlocksDotmdRoute
   '/changelog': typeof ChangelogRouteWithChildren
   '/docs': typeof DocsRouteWithChildren
+  '/index.md': typeof IndexDotmdRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
   '/llms.txt': typeof LlmsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/studio': typeof StudioRoute
   '/studio.md': typeof StudioDotmdRoute
+  '/.well-known/ai-catalog.json': typeof DotwellKnownAiCatalogDotjsonRoute
   '/api/og': typeof ApiOgRoute
   '/api/search': typeof ApiSearchRoute
   '/blocks/$blockId': typeof BlocksBlockIdRoute
@@ -192,21 +238,26 @@ export interface FileRoutesById {
   '/blocks/': typeof BlocksIndexRoute
   '/changelog/': typeof ChangelogIndexRoute
   '/docs/': typeof DocsIndexRoute
+  '/.well-known/agent-skills/index.json': typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   '/r/studio/$config': typeof RStudioConfigRoute
   '/r/studio/schema.json': typeof RStudioSchemaDotjsonRoute
+  '/.well-known/agent-skills/stepperize/SKILL.md': typeof DotwellKnownAgentSkillsStepperizeSKILLDotmdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/blocks'
+    | '/blocks.md'
     | '/changelog'
     | '/docs'
+    | '/index.md'
     | '/llms-full.txt'
     | '/llms.txt'
     | '/sitemap.xml'
     | '/studio'
     | '/studio.md'
+    | '/.well-known/ai-catalog.json'
     | '/api/og'
     | '/api/search'
     | '/blocks/$blockId'
@@ -216,16 +267,21 @@ export interface FileRouteTypes {
     | '/blocks/'
     | '/changelog/'
     | '/docs/'
+    | '/.well-known/agent-skills/index.json'
     | '/r/studio/$config'
     | '/r/studio/schema.json'
+    | '/.well-known/agent-skills/stepperize/SKILL.md'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/blocks.md'
+    | '/index.md'
     | '/llms-full.txt'
     | '/llms.txt'
     | '/sitemap.xml'
     | '/studio'
     | '/studio.md'
+    | '/.well-known/ai-catalog.json'
     | '/api/og'
     | '/api/search'
     | '/blocks/$blockId'
@@ -235,19 +291,24 @@ export interface FileRouteTypes {
     | '/blocks'
     | '/changelog'
     | '/docs'
+    | '/.well-known/agent-skills/index.json'
     | '/r/studio/$config'
     | '/r/studio/schema.json'
+    | '/.well-known/agent-skills/stepperize/SKILL.md'
   id:
     | '__root__'
     | '/'
     | '/blocks'
+    | '/blocks.md'
     | '/changelog'
     | '/docs'
+    | '/index.md'
     | '/llms-full.txt'
     | '/llms.txt'
     | '/sitemap.xml'
     | '/studio'
     | '/studio.md'
+    | '/.well-known/ai-catalog.json'
     | '/api/og'
     | '/api/search'
     | '/blocks/$blockId'
@@ -257,25 +318,32 @@ export interface FileRouteTypes {
     | '/blocks/'
     | '/changelog/'
     | '/docs/'
+    | '/.well-known/agent-skills/index.json'
     | '/r/studio/$config'
     | '/r/studio/schema.json'
+    | '/.well-known/agent-skills/stepperize/SKILL.md'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BlocksRoute: typeof BlocksRouteWithChildren
+  BlocksDotmdRoute: typeof BlocksDotmdRoute
   ChangelogRoute: typeof ChangelogRouteWithChildren
   DocsRoute: typeof DocsRouteWithChildren
+  IndexDotmdRoute: typeof IndexDotmdRoute
   LlmsFullDottxtRoute: typeof LlmsFullDottxtRoute
   LlmsDottxtRoute: typeof LlmsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   StudioRoute: typeof StudioRoute
   StudioDotmdRoute: typeof StudioDotmdRoute
+  DotwellKnownAiCatalogDotjsonRoute: typeof DotwellKnownAiCatalogDotjsonRoute
   ApiOgRoute: typeof ApiOgRoute
   ApiSearchRoute: typeof ApiSearchRoute
   LlmsDotmdxSplatRoute: typeof LlmsDotmdxSplatRoute
+  DotwellKnownAgentSkillsIndexDotjsonRoute: typeof DotwellKnownAgentSkillsIndexDotjsonRoute
   RStudioConfigRoute: typeof RStudioConfigRoute
   RStudioSchemaDotjsonRoute: typeof RStudioSchemaDotjsonRoute
+  DotwellKnownAgentSkillsStepperizeSKILLDotmdRoute: typeof DotwellKnownAgentSkillsStepperizeSKILLDotmdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -294,6 +362,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BlocksRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/blocks.md': {
+      id: '/blocks.md'
+      path: '/blocks.md'
+      fullPath: '/blocks.md'
+      preLoaderRoute: typeof BlocksDotmdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/changelog': {
       id: '/changelog'
       path: '/changelog'
@@ -306,6 +381,13 @@ declare module '@tanstack/react-router' {
       path: '/docs'
       fullPath: '/docs'
       preLoaderRoute: typeof DocsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/index.md': {
+      id: '/index.md'
+      path: '/index.md'
+      fullPath: '/index.md'
+      preLoaderRoute: typeof IndexDotmdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/llms-full.txt': {
@@ -341,6 +423,13 @@ declare module '@tanstack/react-router' {
       path: '/studio.md'
       fullPath: '/studio.md'
       preLoaderRoute: typeof StudioDotmdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/ai-catalog.json': {
+      id: '/.well-known/ai-catalog.json'
+      path: '/.well-known/ai-catalog.json'
+      fullPath: '/.well-known/ai-catalog.json'
+      preLoaderRoute: typeof DotwellKnownAiCatalogDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/og': {
@@ -406,6 +495,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LlmsDotmdxSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/.well-known/agent-skills/index.json': {
+      id: '/.well-known/agent-skills/index.json'
+      path: '/.well-known/agent-skills/index.json'
+      fullPath: '/.well-known/agent-skills/index.json'
+      preLoaderRoute: typeof DotwellKnownAgentSkillsIndexDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/r/studio/$config': {
       id: '/r/studio/$config'
       path: '/r/studio/$config'
@@ -418,6 +514,13 @@ declare module '@tanstack/react-router' {
       path: '/r/studio/schema.json'
       fullPath: '/r/studio/schema.json'
       preLoaderRoute: typeof RStudioSchemaDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/agent-skills/stepperize/SKILL.md': {
+      id: '/.well-known/agent-skills/stepperize/SKILL.md'
+      path: '/.well-known/agent-skills/stepperize/SKILL.md'
+      fullPath: '/.well-known/agent-skills/stepperize/SKILL.md'
+      preLoaderRoute: typeof DotwellKnownAgentSkillsStepperizeSKILLDotmdRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -465,18 +568,25 @@ const DocsRouteWithChildren = DocsRoute._addFileChildren(DocsRouteChildren)
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BlocksRoute: BlocksRouteWithChildren,
+  BlocksDotmdRoute: BlocksDotmdRoute,
   ChangelogRoute: ChangelogRouteWithChildren,
   DocsRoute: DocsRouteWithChildren,
+  IndexDotmdRoute: IndexDotmdRoute,
   LlmsFullDottxtRoute: LlmsFullDottxtRoute,
   LlmsDottxtRoute: LlmsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   StudioRoute: StudioRoute,
   StudioDotmdRoute: StudioDotmdRoute,
+  DotwellKnownAiCatalogDotjsonRoute: DotwellKnownAiCatalogDotjsonRoute,
   ApiOgRoute: ApiOgRoute,
   ApiSearchRoute: ApiSearchRoute,
   LlmsDotmdxSplatRoute: LlmsDotmdxSplatRoute,
+  DotwellKnownAgentSkillsIndexDotjsonRoute:
+    DotwellKnownAgentSkillsIndexDotjsonRoute,
   RStudioConfigRoute: RStudioConfigRoute,
   RStudioSchemaDotjsonRoute: RStudioSchemaDotjsonRoute,
+  DotwellKnownAgentSkillsStepperizeSKILLDotmdRoute:
+    DotwellKnownAgentSkillsStepperizeSKILLDotmdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

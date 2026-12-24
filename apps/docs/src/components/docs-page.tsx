@@ -1,4 +1,8 @@
 import {
+	MarkdownCopyButton,
+	ViewOptionsPopover,
+} from "fumadocs-ui/layouts/docs/page";
+import {
 	DocsBody,
 	DocsDescription,
 	DocsPage,
@@ -6,6 +10,7 @@ import {
 } from "fumadocs-ui/page";
 import type { ReactNode } from "react";
 import { getMDXComponents } from "./mdx";
+import { GITHUB_URL } from "./site/brand";
 
 type ContentModule = {
 	default: (props: {
@@ -24,6 +29,8 @@ export type DocsPageProps = {
 	editPath: string;
 	full?: boolean;
 	lastModified?: string | Date;
+	/** The page as markdown, to copy or to open in an assistant. */
+	markdownUrl: string;
 	title: string;
 	toc?: unknown;
 };
@@ -50,7 +57,14 @@ export function renderDocsPage(content: ContentModule, props: DocsPageProps) {
 			toc={toc as never}
 		>
 			<DocsTitle>{props.title}</DocsTitle>
-			<DocsDescription>{props.description}</DocsDescription>
+			<DocsDescription className="mb-0">{props.description}</DocsDescription>
+			<div className="flex flex-wrap items-center gap-2 border-b pb-6">
+				<MarkdownCopyButton markdownUrl={props.markdownUrl} />
+				<ViewOptionsPopover
+					markdownUrl={props.markdownUrl}
+					githubUrl={`${GITHUB_URL}/blob/main/${props.editPath}`}
+				/>
+			</div>
 			<DocsBody>
 				<MDX components={getMDXComponents()} />
 			</DocsBody>

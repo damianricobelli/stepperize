@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SITE } from "@/lib/site";
 import {
 	BASES,
 	FIELD_TYPES,
@@ -109,7 +110,7 @@ export function decodeConfig(
 	}
 }
 
-export const SITE_ORIGIN = "https://stepperize.com";
+export const SITE_ORIGIN: string = SITE.url;
 
 export function registryUrl(
 	config: StudioConfig,

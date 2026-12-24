@@ -24,6 +24,8 @@ import { SITE } from "@/lib/site";
  * - `/docs/{version}/{framework}/llms-full.txt`: the same pages, in full.
  * - `/llms-full.txt`: every current page of every framework.
  * - `{any docs page}.md`: one page as markdown.
+ *
+ * The Blocks are in `blocks/markdown.ts`, the agent skill in `agent-skill.ts`.
  */
 
 export type Framework = (typeof FRAMEWORKS)[number];
@@ -96,11 +98,11 @@ function studioAndBlocks(): string[] {
 		"",
 		"## Blocks (React only)",
 		"",
-		`${REACT_ONLY_NOTE} Copy-paste stepper UIs built on the React primitives. Install one in a React project with shadcn/ui set up: \`npx shadcn@latest add ${SITE.url}/r/<id>.json\`; the full index is at ${SITE.url}/r/registry.json.`,
+		`${REACT_ONLY_NOTE} Copy-paste stepper UIs built on the React primitives. Install one in a React project with shadcn/ui set up: \`npx shadcn@latest add ${SITE.url}/r/<id>.json\`; the full index is at ${SITE.url}/r/registry.json. Each link below is one block with its source, and ${markdownUrl("/blocks")} lists them by category.`,
 		"",
 		...BLOCKS.map(
 			(block) =>
-				`- [${block.title}](${SITE.url}/r/${block.id}.json) (${categoryName.get(block.category) ?? block.category}): ${block.description}`,
+				`- [${block.title}](${markdownUrl(`/blocks/${block.id}`)}) (${categoryName.get(block.category) ?? block.category}): ${block.description}`,
 		),
 		"",
 	];
@@ -128,6 +130,10 @@ export function buildLlmsTxt(summary: string, docs: FrameworkDocs[]): string {
 			"",
 		]),
 		...studioAndBlocks(),
+		"## Agent skill",
+		"",
+		`- [Stepperize skill](${SITE.url}/.well-known/agent-skills/stepperize/SKILL.md): short instructions for coding agents, in every framework. Install it with \`npx skills add damianricobelli/stepperize\`.`,
+		"",
 		"## Optional",
 		"",
 		`- [Every ${CURRENT_DOCS_VERSION} page of every framework](${SITE.url}/llms-full.txt): one large markdown file. Prefer the framework's own file above.`,

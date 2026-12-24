@@ -23,17 +23,22 @@ export const Route = createFileRoute("/blocks/")({
 	},
 	head: () => {
 		const meta = blocksMeta();
+		const head = seo({
+			title: meta.title,
+			description: meta.description,
+			socialTitle: meta.socialTitle,
+			socialDescription: meta.socialDescription,
+			keywords: BLOCKS_KEYWORDS,
+			socialSection: "React · shadcn/ui",
+			canonical: "/blocks",
+			type: "website",
+		});
 		return {
-			...seo({
-				title: meta.title,
-				description: meta.description,
-				socialTitle: meta.socialTitle,
-				socialDescription: meta.socialDescription,
-				keywords: BLOCKS_KEYWORDS,
-				socialSection: "React · shadcn/ui",
-				canonical: "/blocks",
-				type: "website",
-			}),
+			...head,
+			links: [
+				...head.links,
+				{ rel: "alternate", type: "text/markdown", href: "/blocks.md" },
+			],
 			scripts: [
 				jsonLdScript(blocksCollectionLd()),
 				jsonLdScript(

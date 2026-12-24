@@ -28,7 +28,7 @@ describe("toPlainMarkdown", () => {
 		].join("\n");
 		expect(toPlainMarkdown(input)).toBe(
 			[
-				"- [Start](https://stepperize.com/docs/v8/x): Begin here.",
+				"- [Start](https://www.stepperize.com/docs/v8/x): Begin here.",
 				"> **Warning**",
 				">",
 				"> Await the result.",
@@ -37,7 +37,7 @@ describe("toPlainMarkdown", () => {
 				"pnpm add @stepperize/react",
 				"```",
 				"- ✓ It validates.",
-				"See [navigation](https://stepperize.com/docs/v8/guides/navigation).",
+				"See [navigation](https://www.stepperize.com/docs/v8/guides/navigation).",
 				"```tsx",
 				"<Stepper.Root />",
 				"```",

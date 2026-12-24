@@ -71,10 +71,10 @@ describe("llms.txt", () => {
 		const frameworks = text.split("## Frameworks")[1].split("\n## ")[0];
 		for (const entry of FRAMEWORKS) {
 			expect(frameworks).toContain(
-				`[${entry.title}](https://stepperize.com/docs/v9/${entry.id}/llms.txt)`,
+				`[${entry.title}](https://www.stepperize.com/docs/v9/${entry.id}/llms.txt)`,
 			);
 			expect(frameworks).toContain(
-				`https://stepperize.com/docs/v9/${entry.id}/llms-full.txt`,
+				`https://www.stepperize.com/docs/v9/${entry.id}/llms-full.txt`,
 			);
 			expect(frameworks).toContain(`\`${entry.package}\``);
 		}
@@ -86,7 +86,7 @@ describe("llms.txt", () => {
 				.split(`## ${entry.title} docs\n`)[1]
 				?.split("\n## ")[0];
 			expect(section, entry.id).toContain(
-				`- [Forms](https://stepperize.com/docs/v9/${entry.id}/guides/forms.md)`,
+				`- [Forms](https://www.stepperize.com/docs/v9/${entry.id}/guides/forms.md)`,
 			);
 			expect(section).not.toMatch(new RegExp(`/docs/v9/(?!${entry.id}[/.])`));
 		}
@@ -95,7 +95,8 @@ describe("llms.txt", () => {
 	it("says the Studio and the Blocks are React only", () => {
 		expect(text).toContain("## Stepper Studio (React only)");
 		expect(text).toContain("## Blocks (React only)");
-		expect(text).toContain(`/r/${BLOCKS[0].id}.json`);
+		expect(text).toContain(`/blocks/${BLOCKS[0].id}.md`);
+		expect(text).toContain("/r/<id>.json");
 		const blocks = text.split("## Blocks (React only)")[1];
 		expect(blocks).toMatch(/shadcn\/ui for React/);
 	});
@@ -112,14 +113,16 @@ describe("a framework's llms.txt and llms-full.txt", () => {
 		).toBe(true);
 		expect(text).toContain("npm install @stepperize/vue");
 		expect(text).toContain(
-			"## Start\n\n- [Introduction](https://stepperize.com/docs/v9/vue.md)",
+			"## Start\n\n- [Introduction](https://www.stepperize.com/docs/v9/vue.md)",
 		);
 		expect(text).toContain("## Build");
 		expect(text).toContain(
-			"## Shared concepts\n\n- [React: The lifecycle of a move](https://stepperize.com/docs/v9/react/concepts/moves.md)",
+			"## Shared concepts\n\n- [React: The lifecycle of a move](https://www.stepperize.com/docs/v9/react/concepts/moves.md)",
 		);
 		expect(text).toContain("React only and do not apply to Vue");
-		expect(text).toContain("https://stepperize.com/docs/v9/vue/llms-full.txt");
+		expect(text).toContain(
+			"https://www.stepperize.com/docs/v9/vue/llms-full.txt",
+		);
 	});
 
 	it("installs the core for plain HTML", () => {
@@ -166,7 +169,7 @@ describe("a framework's llms.txt and llms-full.txt", () => {
 			"# Forms",
 			"",
 			"Framework: Vue (`@stepperize/vue`), Stepperize v9.",
-			"Source: https://stepperize.com/docs/v9/vue/guides/forms",
+			"Source: https://www.stepperize.com/docs/v9/vue/guides/forms",
 		]);
 	});
 });
