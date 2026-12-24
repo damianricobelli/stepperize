@@ -29,7 +29,7 @@ function Code({ source }: { source: string }) {
 			<code>
 				{lines.map((tokens, i) => (
 					<span key={i} className="flex">
-						<span className="w-11 shrink-0 pr-4 text-right text-muted-foreground/50 select-none tabular-nums">
+						<span className="w-11 shrink-0 pr-4 text-right text-muted-foreground select-none tabular-nums">
 							{i + 1}
 						</span>
 						<span className="pr-4 whitespace-pre">
@@ -58,7 +58,7 @@ function PathCrumbs({ path }: { path: string }) {
 				{parts.map((part) => (
 					<Fragment key={part}>
 						{part}
-						<span className="px-0.5 text-muted-foreground/50">/</span>
+						<span className="px-0.5 text-muted-foreground">/</span>
 					</Fragment>
 				))}
 			</span>

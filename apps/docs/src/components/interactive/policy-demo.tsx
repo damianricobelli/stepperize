@@ -170,7 +170,7 @@ export function PolicyDemo() {
 					accepted
 						? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
 						: rejected
-							? "bg-red-500/10 text-red-600 dark:text-red-300"
+							? "bg-red-500/10 text-red-700 dark:text-red-300"
 							: "bg-muted text-muted-foreground"
 				}`}
 			>

@@ -126,14 +126,14 @@ export function StepperInspector() {
 				raw: stepper.completed.join(","),
 				value: (
 					<span className="font-mono">
-						<span className="text-foreground/45">[</span>
+						<span className="text-foreground/65">[</span>
 						{stepper.completed.map((id, i) => (
 							<span key={id}>
-								{i > 0 && <span className="text-foreground/45">, </span>}
+								{i > 0 && <span className="text-foreground/65">, </span>}
 								<Str>{id}</Str>
 							</span>
 						))}
-						<span className="text-foreground/45">]</span>
+						<span className="text-foreground/65">]</span>
 					</span>
 				),
 				note: "Only what you marked complete. Moving never fills it.",
@@ -313,7 +313,7 @@ export function StepperInspector() {
 											call.accepted === true &&
 												"bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
 											call.accepted === false &&
-												"bg-red-500/10 text-red-600 dark:text-red-300",
+												"bg-red-500/10 text-red-700 dark:text-red-300",
 											call.accepted === null &&
 												"bg-muted text-muted-foreground",
 										)}

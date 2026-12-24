@@ -470,7 +470,7 @@ function CodePane({
 									aria-hidden
 									className={cn(
 										"w-10 shrink-0 pr-4 text-right tabular-nums select-none",
-										active.has(i) ? "text-foreground/70" : "text-foreground/20",
+										active.has(i) ? "text-foreground" : "text-foreground/60",
 									)}
 								>
 									{i + 1}
@@ -573,7 +573,7 @@ function Inspector({
 							"lp-from-below rounded-md px-1.5 py-0.5 [overflow-wrap:anywhere] sm:truncate",
 							lastCall.result.accepted
 								? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-								: "bg-red-500/10 text-red-600 dark:text-red-300",
+								: "bg-red-500/10 text-red-700 dark:text-red-300",
 						)}
 					>
 						{formatResult(lastCall.result)}
@@ -664,7 +664,7 @@ function AccountStep({
 				id="hero-email-hint"
 				className={cn(
 					"mt-2 text-xs transition-colors duration-150",
-					invalid ? "text-red-600 dark:text-red-400" : "text-muted-foreground",
+					invalid ? "text-red-700 dark:text-red-400" : "text-muted-foreground",
 				)}
 			>
 				{invalid

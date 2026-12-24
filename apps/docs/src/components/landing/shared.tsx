@@ -156,7 +156,7 @@ export const C = ({ children }: { children: ReactNode }) => (
 );
 /** Punctuation / dim syntax. */
 export const P = ({ children }: { children: ReactNode }) => (
-	<span className="text-foreground/45">{children}</span>
+	<span className="text-foreground/65">{children}</span>
 );
 
 /**

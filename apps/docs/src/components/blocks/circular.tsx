@@ -67,7 +67,7 @@ export function CircularBlock() {
 										: stepper.current.description}
 								</p>
 								{next && !launched && (
-									<p className="mt-1 text-xs text-muted-foreground/70">
+									<p className="mt-1 text-xs text-muted-foreground">
 										Next: {next.title}
 									</p>
 								)}

@@ -805,7 +805,7 @@ function Finished() {
 	const stepper = definition.useStepperContext();
 	return (
 		<div className="grid justify-items-center gap-2 py-6 text-center transition-[opacity,scale] duration-300 ease-out-strong starting:scale-95 starting:opacity-0">
-			<span className="grid size-11 place-items-center rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+			<span className="grid size-11 place-items-center rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-400">
 				<Check aria-hidden className="size-5" strokeWidth={2.5} />
 			</span>
 			<h2 className="mt-1 text-lg font-semibold">{config.name} complete</h2>

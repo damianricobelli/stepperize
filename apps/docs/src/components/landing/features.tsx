@@ -432,7 +432,7 @@ function TypesVisual({ receiver }: { receiver: string }) {
 								i === 0 && "bg-primary/10",
 							)}
 						>
-							<span className="flex size-4 items-center justify-center rounded-sm bg-sky-500/15 text-[9px] font-bold text-sky-700 dark:text-sky-300">
+							<span className="flex size-4 items-center justify-center rounded-sm bg-sky-500/15 text-[9px] font-bold text-sky-800 dark:text-sky-300">
 								ab
 							</span>
 							<span className={i === 0 ? "text-foreground" : ""}>"{id}"</span>
@@ -454,7 +454,7 @@ function TypesVisual({ receiver }: { receiver: string }) {
 					<P>);</P>
 				</div>
 				<div className="border-t px-4 py-2.5 font-sans text-[11.5px] leading-snug text-muted-foreground">
-					<span className="font-mono text-red-600 dark:text-red-400">
+					<span className="font-mono text-red-700 dark:text-red-400">
 						ts(2345)
 					</span>{" "}
 					Argument of type <T>"paymnt"</T> is not assignable to parameter of
@@ -567,7 +567,7 @@ function PrimitivesVisual() {
 						key={item.label}
 						className="truncate first:text-left last:text-right [&:nth-child(2)]:text-center"
 					>
-						<span className="text-foreground/40">state=</span>
+						<span className="text-foreground/65">state=</span>
 						<span className="text-emerald-700 dark:text-emerald-300">
 							{item.status}
 						</span>

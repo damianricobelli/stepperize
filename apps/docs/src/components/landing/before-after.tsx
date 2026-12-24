@@ -102,8 +102,8 @@ export function BeforeAfter() {
 											className={cn(
 												"mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full",
 												m === "with"
-													? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
-													: "bg-red-500/10 text-red-600 dark:text-red-400",
+													? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+													: "bg-red-500/10 text-red-700 dark:text-red-400",
 											)}
 										>
 											{m === "with" ? (
@@ -128,7 +128,7 @@ export function BeforeAfter() {
 								"inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors duration-200",
 								mode === "with"
 									? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
-									: "bg-red-500/10 text-red-600 dark:text-red-300",
+									: "bg-red-500/10 text-red-700 dark:text-red-300",
 							)}
 						>
 							{mode === "with" ? "Compiles. Correct." : "Compiles. Broken."}

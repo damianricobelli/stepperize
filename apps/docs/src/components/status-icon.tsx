@@ -10,8 +10,8 @@ const PATH: Record<Tone, string> = {
 };
 
 const TONE: Record<Tone, string> = {
-	yes: "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400",
-	no: "bg-red-500/10 text-red-600 dark:text-red-400",
+	yes: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400",
+	no: "bg-red-500/10 text-red-700 dark:text-red-400",
 	neutral: "bg-muted text-muted-foreground",
 };
 
