@@ -1,5 +1,12 @@
 # @stepperize/vue
 
+## 9.4.0
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @stepperize/core@9.4.0
+
 ## 9.3.0
 
 ### Minor Changes

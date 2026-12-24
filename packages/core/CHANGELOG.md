@@ -1,5 +1,9 @@
 # @stepperize/core
 
+## 9.4.0
+
+No changes in this release.
+
 ## 9.3.0
 
 ### Minor Changes
