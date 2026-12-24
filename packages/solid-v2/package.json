@@ -1,6 +1,6 @@
 {
 	"name": "@stepperize/solid-v2",
-	"version": "0.0.0",
+	"version": "0.0.1",
 	"private": true,
 	"description": "The Solid 2 source of @stepperize/solid, published inside it as @stepperize/solid/v2.",
 	"license": "MIT",
