@@ -44,11 +44,11 @@
 		"typecheck": "tsc --noEmit && tsc -p tsconfig.test.json"
 	},
 	"dependencies": {
-		"@babel/parser": "^8.1.2",
-		"recast": "^0.24.3"
+		"@babel/parser": "^8.1.9",
+		"recast": "^0.24.5"
 	},
 	"devDependencies": {
-		"@types/node": "^26.6.6",
+		"@types/node": "^26.6.12",
 		"@typescript/native": "catalog:",
 		"tsup": "catalog:",
 		"typescript": "catalog:legacy-tooling",

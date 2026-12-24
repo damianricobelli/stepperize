@@ -8,7 +8,9 @@ Type-safe step-by-step workflows for Solid.
 npm install @stepperize/solid
 ```
 
-Requires `solid-js` 1.9. The documentation is at
+Requires `solid-js` 1.9 or 2. On Solid 2, import from `@stepperize/solid/v2`
+(and `@stepperize/solid/v2/headless`): the API is the same. See
+[Solid 2](https://stepperize.com/docs/v9/solid/solid-2). The documentation is at
 [stepperize.com](https://stepperize.com/docs/v9/solid).
 
 ## Quick start

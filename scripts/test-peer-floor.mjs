@@ -10,12 +10,12 @@ import { lowest, npmView } from "./lowest-version.mjs";
 // Every other dependency stays at the version the workspace has installed, so the
 // peer floor is the only difference from the regular CI job.
 //
-// Usage: node scripts/test-peer-floor.mjs <vue|svelte|solid|angular|lit> [name@version...]
+// Usage: node scripts/test-peer-floor.mjs <vue|svelte|solid|solid-v2|angular|lit> [name@version...]
 // The optional `name@version` arguments replace a floor, to look for the real minimum.
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const binding = process.argv[2];
-const bindings = ["vue", "svelte", "solid", "angular", "lit"];
+const bindings = ["vue", "svelte", "solid", "solid-v2", "angular", "lit"];
 if (!bindings.includes(binding)) throw new Error(`Usage: node scripts/test-peer-floor.mjs <${bindings.join("|")}>`);
 
 // Packages released in lockstep with a peer: they follow the peer down to its floor, as
@@ -39,6 +39,16 @@ const skip = {
 
 const source = join(root, "packages", binding);
 const manifest = JSON.parse(readFileSync(join(source, "package.json"), "utf8"));
+// Published inside @stepperize/solid, whose range covers both majors: this is its half of it.
+if (binding === "solid-v2") manifest.peerDependencies = { "solid-js": "^2.0.0", "@solidjs/web": "^2.0.0" };
+// An optional peer is for another entry point (@solidjs/web is for @stepperize/solid/v2).
+for (const name of Object.keys(manifest.peerDependenciesMeta ?? {})) delete manifest.peerDependencies[name];
+/** The other packages of the workspace it needs, by name: their builds are copied next to it. */
+const workspace = Object.fromEntries(
+	Object.entries({ ...manifest.dependencies, ...manifest.devDependencies })
+		.filter(([, range]) => range.startsWith("workspace:"))
+		.map(([name]) => [name, name.replace("@stepperize/", "")]),
+);
 
 /** The exact version the workspace installed, as a spec npm understands (aliases included). */
 const installed = (name) => {
@@ -70,7 +80,7 @@ const pin = (specs = {}) =>
 	Object.fromEntries(
 		Object.keys(specs).map((name) => [
 			name,
-			name === "@stepperize/core" ? "file:./core" : (floors[name] ?? installed(name)),
+			workspace[name] ? `file:./${workspace[name]}` : (floors[name] ?? installed(name)),
 		]),
 	);
 const dependencies = pin(manifest.dependencies);
@@ -87,13 +97,16 @@ try {
 		recursive: true,
 		filter: (path) => !/[/\\](node_modules|dist|\.turbo|\.svelte-kit|out-tsc)$/.test(path),
 	});
-	// Copy the built core package instead of following workspace symlinks.
-	const core = join(dir, "core");
-	cpSync(join(root, "packages/core/dist"), join(core, "dist"), { recursive: true });
-	const corePackage = JSON.parse(readFileSync(join(root, "packages/core/package.json"), "utf8"));
-	delete corePackage.devDependencies;
-	delete corePackage.scripts;
-	writeFileSync(join(core, "package.json"), JSON.stringify(corePackage));
+	// Copy the built packages instead of following workspace symlinks.
+	for (const folder of Object.values(workspace)) {
+		const target = join(dir, folder);
+		cpSync(join(root, "packages", folder, "dist"), join(target, "dist"), { recursive: true });
+		const copied = JSON.parse(readFileSync(join(root, "packages", folder, "package.json"), "utf8"));
+		delete copied.devDependencies;
+		delete copied.scripts;
+		if (folder !== "core") delete copied.dependencies;
+		writeFileSync(join(target, "package.json"), JSON.stringify(copied));
+	}
 	writeFileSync(
 		join(dir, "package.json"),
 		JSON.stringify({

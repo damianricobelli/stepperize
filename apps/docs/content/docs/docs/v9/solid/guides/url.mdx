@@ -60,5 +60,6 @@ A query parameter works the same way with `useSearchParams`. Its values can be
 arrays, so narrow it first:
 `step: typeof search.step === "string" ? search.step : undefined`.
 
-These examples need `@solidjs/router` 0.16. The 2.x line requires Solid 2,
-which this package does not support yet.
+These examples use `@solidjs/router` 0.16, for Solid 1. The 2.x line requires
+Solid 2: import the flow from `@stepperize/solid/v2` there. See
+[Solid 2](/docs/v9/solid/solid-2).

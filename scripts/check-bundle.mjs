@@ -24,6 +24,54 @@ function sveltePlugin(require, generate) {
 }
 
 /**
+ * Solid 1 and Solid 2 are the same package, built from two folders of the workspace:
+ * each one is checked from its own, where Node finds its version of Solid.
+ */
+const solid = (folder, web) => ({
+	name: folder,
+	external: ["solid-js", "solid-js/*", "@solidjs/web"],
+	// The package has no JSX, so the same built files render on the server.
+	async verify({ definition, full }) {
+		// Imported from inside the package, so Node picks the same ES module build of Solid the entry does.
+		const dir = `${root}/packages/${folder}/node_modules/.cache/check-bundle`;
+		mkdirSync(dir, { recursive: true });
+		writeFileSync(
+			`${dir}/solid.mjs`,
+			`export { createComponent } from "solid-js";\nexport { renderToString } from "${web}";\n`,
+		);
+		const { createComponent, renderToString } = await import(pathToFileURL(`${dir}/solid.mjs`));
+		const Shared = () => definition.useStepperContext().current.id;
+		assert.match(
+			renderToString(() =>
+				createComponent(definition.Provider, {
+					get children() {
+						return createComponent(Shared, {});
+					},
+				}),
+			),
+			/start/,
+		);
+		if (!full) return;
+		const { Stepper } = definition;
+		assert.match(
+			renderToString(() =>
+				createComponent(Stepper.Root, {
+					get children() {
+						return createComponent(Stepper.Item, {
+							step: "start",
+							get children() {
+								return createComponent(Stepper.Trigger, { children: "Start" });
+							},
+						});
+					},
+				}),
+			),
+			/stepper-trigger/,
+		);
+	},
+});
+
+/**
  * One entry per binding: what its bundler leaves external, and a server render
  * of the shared flow and of the primitives through the built public entries.
  */
@@ -88,49 +136,8 @@ const bindings = [
 			);
 		},
 	},
-	{
-		name: "solid",
-		external: ["solid-js", "solid-js/*"],
-		// The package has no JSX, so the same built files render on the server.
-		async verify({ definition, full }) {
-			// Imported from inside the package, so Node picks the same ES module build of Solid the entry does.
-			const dir = `${root}/packages/solid/node_modules/.cache/check-bundle`;
-			mkdirSync(dir, { recursive: true });
-			writeFileSync(
-				`${dir}/solid.mjs`,
-				'export { createComponent } from "solid-js";\nexport { renderToString } from "solid-js/web";\n',
-			);
-			const { createComponent, renderToString } = await import(pathToFileURL(`${dir}/solid.mjs`));
-			const Shared = () => definition.useStepperContext().current.id;
-			assert.match(
-				renderToString(() =>
-					createComponent(definition.Provider, {
-						get children() {
-							return createComponent(Shared, {});
-						},
-					}),
-				),
-				/start/,
-			);
-			if (!full) return;
-			const { Stepper } = definition;
-			assert.match(
-				renderToString(() =>
-					createComponent(Stepper.Root, {
-						get children() {
-							return createComponent(Stepper.Item, {
-								step: "start",
-								get children() {
-									return createComponent(Stepper.Trigger, { children: "Start" });
-								},
-							});
-						},
-					}),
-				),
-				/stepper-trigger/,
-			);
-		},
-	},
+	solid("solid", "solid-js/web"),
+	solid("solid-v2", "@solidjs/web"),
 	{
 		name: "angular",
 		external: ["@angular/*", "rxjs", "rxjs/*"],
@@ -238,7 +245,9 @@ for (const binding of bindings) {
 			define: { "process.env.NODE_ENV": '"production"' },
 		});
 		const code = result.outputFiles[0].contents;
-		bundles.push({ entry: name, minified: code.length, gzip: gzipSync(code, { level: 9 }).length });
+		// What an app imports.
+		const shown = name.replace("solid-v2", "solid/v2");
+		bundles.push({ entry: shown, minified: code.length, gzip: gzipSync(code, { level: 9 }).length });
 		if (!full)
 			assert(!result.outputFiles[0].text.includes("stepper-trigger"), "Visual primitives leaked into headless");
 		let definition;

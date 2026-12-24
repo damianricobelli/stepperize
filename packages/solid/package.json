@@ -42,10 +42,20 @@
 			"types": "./dist/headless.d.ts",
 			"import": "./dist/headless.js",
 			"default": "./dist/headless.js"
+		},
+		"./v2": {
+			"types": "./dist/v2/index.d.ts",
+			"import": "./dist/v2/index.js",
+			"default": "./dist/v2/index.js"
+		},
+		"./v2/headless": {
+			"types": "./dist/v2/headless.d.ts",
+			"import": "./dist/v2/headless.js",
+			"default": "./dist/v2/headless.js"
 		}
 	},
 	"scripts": {
-		"build": "tsup",
+		"build": "tsup && node copy-v2.mjs",
 		"dev": "tsup --watch",
 		"lint": "biome lint src",
 		"prepublishOnly": "pnpm run build",
@@ -57,14 +67,21 @@
 		"@stepperize/core": "workspace:*"
 	},
 	"peerDependencies": {
-		"solid-js": "^1.9.0"
+		"@solidjs/web": "^2.0.0",
+		"solid-js": "^1.9.0 || ^2.0.0"
+	},
+	"peerDependenciesMeta": {
+		"@solidjs/web": {
+			"optional": true
+		}
 	},
 	"devDependencies": {
+		"@stepperize/solid-v2": "workspace:*",
 		"@typescript/native": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
-		"axe-core": "4.14.0",
+		"axe-core": "4.14.1",
 		"playwright": "catalog:",
-		"solid-js": "^1.9.20",
+		"solid-js": "^1.9.21",
 		"tsup": "catalog:",
 		"typescript": "catalog:legacy-tooling",
 		"vite": "catalog:",

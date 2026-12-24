@@ -49,8 +49,7 @@ const checkout = defineStepper([
 
 type StepId = (typeof checkout.steps)[number]["id"];
 type Result =
-	| { accepted: true; to: StepId | null }
-	| { accepted: false; reason: string };
+	{ accepted: true; to: StepId | null } | { accepted: false; reason: string };
 type Method = "next" | "prev" | "goTo";
 /**
  * `from` is where the call started: the result itself only says where it led.

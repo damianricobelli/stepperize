@@ -9,14 +9,7 @@ import type { ReactNode } from "react";
  */
 
 export type TokenKind =
-	| "comment"
-	| "string"
-	| "keyword"
-	| "tag"
-	| "attr"
-	| "fn"
-	| "number"
-	| "punct";
+	"comment" | "string" | "keyword" | "tag" | "attr" | "fn" | "number" | "punct";
 
 export type Token = { kind?: TokenKind; text: string };
 

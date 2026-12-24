@@ -145,6 +145,28 @@ function pageExists(docs: string) {
 	};
 }
 
+/**
+ * What takes the place of a resolved element. Its content, unless it opens or
+ * closes another component: Fumadocs rewrites that component's tags up to where
+ * its first child starts, so a child that starts inside the element would take
+ * the element's own tag with it and leave the other one in the markdown. A
+ * fragment renders nothing of its own and starts where the element did.
+ */
+function unwrap(
+	parent: Parent,
+	index: number,
+	element: Element,
+	inner: Node[],
+) {
+	const atEdge = index === 0 || index === parent.children.length - 1;
+	if (inner.length === 0 || !atEdge || !parent.type.startsWith("mdxJsx"))
+		return inner;
+	element.name = null;
+	element.attributes = [];
+	element.children = inner as Element["children"];
+	return [element];
+}
+
 export function remarkFrameworkContent() {
 	return (tree: Parent, file: File) => {
 		const page = file.path ? pageFramework(file.path) : undefined;
@@ -196,11 +218,11 @@ export function remarkFrameworkContent() {
 						replaceSource(file, code, fence(code));
 						return code;
 					});
-					children.splice(i, 1, ...kept);
+					children.splice(i, 1, ...unwrap(parent, i, group, kept));
 					replaceSource(file, group, (s) =>
 						kept.map((code) => s.stringify(code)).join("\n\n"),
 					);
-					i += kept.length - 1;
+					if (children[i] !== group) i += kept.length - 1;
 					continue;
 				}
 
@@ -212,7 +234,7 @@ export function remarkFrameworkContent() {
 						);
 					const keep = frameworkOnlyApplies(stringAttributes(only), framework);
 					const inner = keep ? (only.children as Node[]) : [];
-					children.splice(i, 1, ...inner);
+					children.splice(i, 1, ...unwrap(parent, i, only, inner));
 					replaceSource(file, only, keep ? (s) => s.inner(only) : "");
 					// Visit what was unwrapped: it can hold more framework content.
 					i--;

@@ -80,6 +80,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 			</head>
 			<body className="flex min-h-screen flex-col">
 				<RootProvider
+					// Fumadocs 17 toggles the theme on a bare "d" by default.
+					theme={{ hotKey: false }}
 					search={{
 						// Fumadocs' dialog with the framework tags inside it, not in a
 						// footer that renders on the page while search is closed.
