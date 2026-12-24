@@ -159,7 +159,7 @@ export function IdsDemo() {
 							<span className="text-amber-700 dark:text-amber-300">Id</span> ={" "}
 							{ids.map((id, index) => (
 								<span key={id}>
-									{index > 0 && <span className="text-foreground/45"> | </span>}
+									{index > 0 && <span className="text-foreground/65"> | </span>}
 									<span className="text-emerald-700 dark:text-emerald-300">
 										"{id}"
 									</span>

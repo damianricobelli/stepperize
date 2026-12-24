@@ -65,7 +65,7 @@
 		"@typescript/native": "catalog:",
 		"@vitejs/plugin-react": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
-		"axe-core": "4.14.0",
+		"axe-core": "4.14.1",
 		"playwright": "catalog:",
 		"react": "catalog:",
 		"react-dom": "catalog:",

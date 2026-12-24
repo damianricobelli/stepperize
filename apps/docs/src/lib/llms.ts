@@ -255,12 +255,23 @@ export function findDocsPage(path: string): DocsPage | undefined {
 	return source.getPage(slugs);
 }
 
+/** Public text: any origin may read it, so agents that run in a browser can too. */
+const PUBLIC_HEADERS = {
+	"Cache-Control": "public, max-age=3600",
+	"Access-Control-Allow-Origin": "*",
+} as const;
+
 export const MARKDOWN_HEADERS = {
 	"Content-Type": "text/markdown; charset=utf-8",
-	"Cache-Control": "public, max-age=3600",
+	...PUBLIC_HEADERS,
 } as const;
 
 export const TEXT_HEADERS = {
 	"Content-Type": "text/plain; charset=utf-8",
-	"Cache-Control": "public, max-age=3600",
+	...PUBLIC_HEADERS,
+} as const;
+
+export const JSON_HEADERS = {
+	"Content-Type": "application/json; charset=utf-8",
+	...PUBLIC_HEADERS,
 } as const;

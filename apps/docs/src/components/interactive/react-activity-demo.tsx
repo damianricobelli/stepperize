@@ -37,7 +37,7 @@ export function ReactActivityDemo() {
 							onClick={() => stepper.goTo(step.id)}
 							aria-current={active ? "step" : undefined}
 						>
-							<span className="text-xs opacity-70">{index + 1}</span>
+							<span className="text-xs">{index + 1}</span>
 							{step.title}
 						</Button>
 					);

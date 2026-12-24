@@ -2,7 +2,7 @@
 
 > Type-safe multi-step flows (wizards, multi-step forms, onboarding, checkout) from one definition. `@stepperize/core` is the state machine, with no framework; bindings for React (the main one), Vue, Svelte, Solid, Angular, Lit and plain HTML wrap it with the same API and unstyled, accessible primitives. This is v9.
 
-Packages: `@stepperize/react` (React 18 and 19), `@stepperize/vue` (Vue 3.5+), `@stepperize/svelte` (Svelte 5), `@stepperize/solid`, `@stepperize/angular`, `@stepperize/lit`, `@stepperize/core` (and `@stepperize/core/dom` for plain HTML). Use the package of the project's framework. Everything below is the same in every binding unless a line says otherwise; examples are React.
+Packages: `@stepperize/react` (React 18 and 19), `@stepperize/vue` (Vue 3.5+), `@stepperize/svelte` (Svelte 5), `@stepperize/solid` (Solid 1.9; on Solid 2 import from `@stepperize/solid/v2`), `@stepperize/angular`, `@stepperize/lit`, `@stepperize/core` (and `@stepperize/core/dom` for plain HTML). Use the package of the project's framework. Everything below is the same in every binding unless a line says otherwise; examples are React.
 
 ## Definition
 
@@ -89,7 +89,7 @@ Keep field state in the form library. On submit, await stepper.next(values): it 
 
 ## Documentation
 
-Each framework has its own docs at /docs/v9/<framework> (react, vue, svelte, solid, angular, lit, html, core). The concept pages live in the React docs and apply to every binding:
+Each framework has its own docs at /docs/v9/<framework> (react, vue, svelte, solid, angular, lit, html, core), and every page is markdown at its URL plus `.md`. The concept pages live in the React docs and apply to every binding:
 
 - /docs/v9/react/first-stepper: a complete first flow (each framework has its own first-stepper page)
 - /docs/v9/react/concepts/moves: next, prev, goTo and their results

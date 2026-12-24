@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 const DIFFICULTY_STYLES: Record<BlockDifficulty, string> = {
 	beginner:
-		"border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+		"border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
 	intermediate:
 		"border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400",
 	advanced:

@@ -9,14 +9,7 @@ import type { ReactNode } from "react";
  */
 
 export type TokenKind =
-	| "comment"
-	| "string"
-	| "keyword"
-	| "tag"
-	| "attr"
-	| "fn"
-	| "number"
-	| "punct";
+	"comment" | "string" | "keyword" | "tag" | "attr" | "fn" | "number" | "punct";
 
 export type Token = { kind?: TokenKind; text: string };
 
@@ -29,7 +22,7 @@ export const TOKEN_CLASS: Record<TokenKind, string> = {
 	attr: "text-sky-700 dark:text-sky-300",
 	fn: "text-sky-700 dark:text-sky-300",
 	number: "text-amber-700 dark:text-amber-300",
-	punct: "text-foreground/45",
+	punct: "text-foreground/65",
 };
 
 const KEYWORDS = new Set([

@@ -69,6 +69,7 @@ function columns(framework: DocsFramework) {
 				{ label: "Changelog", to: "/changelog" },
 				{ label: "GitHub", href: GITHUB_URL },
 				{ label: "npm", href: NPM_URL },
+				{ label: "llms.txt", href: "/llms.txt" },
 			],
 		},
 	] satisfies { title: string; links: FooterLink[] }[];
@@ -98,7 +99,7 @@ export function SiteFooter() {
 						Type-safe, headless multi-step flows for React, Vue, Svelte, Solid,
 						Angular, Lit and plain HTML. Your UI, your forms, your flow.
 					</p>
-					<p className="mt-6 text-xs text-muted-foreground/80">
+					<p className="mt-6 text-xs text-muted-foreground">
 						MIT licensed · Built in the open on GitHub
 					</p>
 				</div>

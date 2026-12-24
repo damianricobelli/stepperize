@@ -62,17 +62,17 @@
 	},
 	"devDependencies": {
 		"@typescript/native": "catalog:",
-		"@vitejs/plugin-vue": "^6.0.11",
-		"@vitejs/plugin-vue-jsx": "^5.1.6",
+		"@vitejs/plugin-vue": "^6.1.2",
+		"@vitejs/plugin-vue-jsx": "^5.1.8",
 		"@vitest/browser-playwright": "catalog:",
-		"axe-core": "4.14.0",
+		"axe-core": "4.14.1",
 		"playwright": "catalog:",
 		"tsup": "catalog:",
 		"typescript": "catalog:legacy-tooling",
 		"vite": "catalog:",
 		"vitest": "catalog:",
 		"vitest-browser-vue": "^3.1.0",
-		"vue": "^3.5.46",
-		"vue-tsc": "^3.3.14"
+		"vue": "^3.5.48",
+		"vue-tsc": "^3.4.4"
 	}
 }

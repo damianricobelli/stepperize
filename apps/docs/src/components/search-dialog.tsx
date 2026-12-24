@@ -1,7 +1,6 @@
 "use client";
 
-import { useDocsSearch } from "fumadocs-core/search/client";
-import { fetchClient } from "fumadocs-core/search/client/fetch";
+import { useFetchSearch } from "fumadocs-core/search/client/fetch";
 import { useOnChange } from "fumadocs-core/utils/use-on-change";
 import {
 	SearchDialog,
@@ -41,8 +40,7 @@ export default function StepperizeSearchDialog({
 	delayMs,
 	links = [],
 	footer,
-	// `type: "static"` and `allowClear` are not used by this site.
-	type: _type,
+	// `allowClear` is not used by this site.
 	allowClear: _allowClear,
 	...props
 }: DefaultSearchDialogProps) {
@@ -51,10 +49,7 @@ export default function StepperizeSearchDialog({
 	// Moving to another framework's docs moves the default with it.
 	useOnChange(defaultTag, (value) => setTag(value));
 
-	const search = useDocsSearch({
-		client: fetchClient({ api, locale, tag }),
-		delayMs,
-	});
+	const search = useFetchSearch({ api, locale, tag, delayMs });
 
 	const defaultItems = useMemo(
 		() =>

@@ -144,7 +144,7 @@ export function PrimitivesDemo() {
 										step.id === stepper.id;
 									return (
 										<li key={step.id} className="px-3 py-2">
-											<span className="text-foreground/45">{"<button "}</span>
+											<span className="text-foreground/65">{"<button "}</span>
 											<span className="text-sky-700 dark:text-sky-300">
 												data-status
 											</span>
@@ -175,7 +175,7 @@ export function PrimitivesDemo() {
 													</span>
 												</>
 											)}
-											<span className="text-foreground/45">{">"}</span>
+											<span className="text-foreground/65">{">"}</span>
 											<span className="text-foreground">{step.title}</span>
 										</li>
 									);

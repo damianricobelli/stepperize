@@ -8,7 +8,7 @@ export function editableSource(pagePath: string, raw: string): string {
 	return shared ? shared[1] : `content/docs/${pagePath}`;
 }
 
-/** The name the compiled page exports its editable source under (`page.data._exports`). */
+/** The name the compiled page exports its editable source under (`_exports` of its loaded content). */
 export const EDIT_SOURCE_EXPORT = "editSource";
 
 const DOCS_DIR = "content/docs/";
@@ -36,10 +36,10 @@ export function remarkEditSource() {
 }
 
 /** The editable source a compiled page exported, else the page itself. */
-export function compiledEditSource(page: {
-	path: string;
-	data: { _exports?: Record<string, unknown> };
-}): string {
-	const value = page.data._exports?.[EDIT_SOURCE_EXPORT];
-	return typeof value === "string" ? value : `content/docs/${page.path}`;
+export function compiledEditSource(
+	path: string,
+	content: { _exports?: Record<string, unknown> },
+): string {
+	const value = content._exports?.[EDIT_SOURCE_EXPORT];
+	return typeof value === "string" ? value : `content/docs/${path}`;
 }

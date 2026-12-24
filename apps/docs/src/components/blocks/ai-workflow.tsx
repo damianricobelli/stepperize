@@ -130,7 +130,7 @@ export function AiWorkflowBlock() {
 										{drafts.slice(0, -1).map((d) => (
 											<p
 												key={d.version}
-												className="truncate text-xs text-muted-foreground/80"
+												className="truncate text-xs text-muted-foreground"
 											>
 												v{d.version}: {d.text}
 											</p>

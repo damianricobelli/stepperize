@@ -19,6 +19,7 @@ import {
 } from "react";
 import { FrameworkIcon } from "@/components/framework-icon";
 import { cn } from "@/lib/utils";
+import { Highlighted, type Token, tokenize } from "./code";
 import {
 	DemoPlaceholder,
 	Section,
@@ -31,7 +32,8 @@ type Demo = {
 	icon: LucideIcon;
 	label: string;
 	body: string;
-	api: string;
+	/** The options and calls the demo runs on, as they are in its source. */
+	code: Token[][];
 	/** Loaded when the section nears the screen: below the fold, not in the first bundle. */
 	Block: ComponentType;
 };
@@ -42,7 +44,10 @@ const DEMOS: Demo[] = [
 		icon: ShieldCheck,
 		label: "Validation that blocks",
 		body: "next() checks the step against its schema. A failed check cancels the move and hands back the issues to show.",
-		api: "next · issues",
+		code: tokenize(`{ id: "shipping", title: "Shipping", schema: shippingSchema }
+
+stepper.next();   // checks the data, and stays put when it fails
+stepper.issues(); // what to show, field by field`),
 		Block: lazy(() =>
 			import("../blocks/validated-checkout").then((m) => ({
 				default: m.ValidatedCheckoutBlock,
@@ -54,7 +59,10 @@ const DEMOS: Demo[] = [
 		icon: GitBranch,
 		label: "Branching paths",
 		body: "An earlier answer rewrites the path. A personal account skips the team step entirely, and Back returns the way you came.",
-		api: "next map · prev",
+		code: tokenize(`when: { team: (data) => data.account !== "personal" }
+
+stepper.path;     // the steps that apply right now, in order
+stepper.position; // "Step 2 of 3", without counting by hand`),
 		Block: lazy(() =>
 			import("../blocks/conditional-onboarding").then((m) => ({
 				default: m.ConditionalOnboardingBlock,
@@ -66,7 +74,11 @@ const DEMOS: Demo[] = [
 		icon: RefreshCw,
 		label: "Async work and retry",
 		body: "The transition awaits real work, exposes isPending, fails the first try, and recovers on retry.",
-		api: "isPending",
+		code: tokenize(`guard: async ({ from, direction }) => {
+  if (direction === "next" && from.id === "deploy") return deploy();
+} // resolves to false: the move is cancelled, press again to retry
+
+stepper.isPending; // true until it settles`),
 		Block: lazy(() =>
 			import("../blocks/async-provisioning").then((m) => ({
 				default: m.AsyncProvisioningBlock,
@@ -76,8 +88,8 @@ const DEMOS: Demo[] = [
 ];
 
 /**
- * Flow logic, shown live: a tab per capability on the left, the real block on
- * a stage on the right. Panels stay mounted inside <Activity>, so a half-filled
+ * Flow logic, shown live: a tab per capability on the left; on the right the
+ * real block on a stage, over the few lines that make it behave that way. Panels stay mounted inside <Activity>, so a half-filled
  * demo keeps its state when you peek at another tab and come back.
  */
 export function FlowLogic() {
@@ -109,10 +121,7 @@ export function FlowLogic() {
 
 	return (
 		<Section>
-			<SectionHeading
-				eyebrow="More than a stepper"
-				title="Real flow logic, not just step tracking."
-			>
+			<SectionHeading title="Real flow logic, not just step tracking.">
 				Most stepper libraries stop at "which step is active". Stepperize
 				handles the hard parts too: validation that blocks, declarative
 				branching, and async transitions with retry. They are options of the
@@ -156,7 +165,7 @@ export function FlowLogic() {
 								}}
 								onKeyDown={(event) => onKeyDown(event, index)}
 								className={cn(
-									"pressable group relative flex w-[78%] shrink-0 snap-start flex-col items-start rounded-2xl border p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-[46%] lg:w-full lg:p-5",
+									"pressable group relative flex w-[78%] shrink-0 snap-start flex-col items-start rounded-2xl border p-4 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-[46%] lg:w-full lg:flex-1 lg:justify-center lg:p-5",
 									selected
 										? "border-primary/40 bg-card shadow-md shadow-primary/5"
 										: "bg-transparent hover:border-foreground/15 hover:bg-card/60",
@@ -180,16 +189,6 @@ export function FlowLogic() {
 								<span className="mt-3 text-sm leading-relaxed text-muted-foreground">
 									{demo.body}
 								</span>
-								<code
-									className={cn(
-										"mt-3 rounded-md border px-1.5 py-0.5 font-mono text-[11.5px] transition-colors duration-200",
-										selected
-											? "border-primary/20 bg-primary/5 text-primary"
-											: "bg-muted/60 text-muted-foreground",
-									)}
-								>
-									{demo.api}
-								</code>
 							</button>
 						);
 					})}
@@ -197,7 +196,7 @@ export function FlowLogic() {
 
 				<div
 					ref={stageRef}
-					className="relative grid min-h-[28rem] overflow-hidden rounded-3xl border bg-muted/30 sm:min-h-[30rem]"
+					className="relative grid min-h-[35.5rem] overflow-hidden rounded-3xl border bg-muted/30 sm:min-h-[38rem]"
 				>
 					<div
 						aria-hidden
@@ -213,13 +212,21 @@ export function FlowLogic() {
 								id={`flow-panel-${demo.id}`}
 								aria-labelledby={`flow-tab-${demo.id}`}
 								className={cn(
-									"relative col-start-1 row-start-1 flex items-center justify-center p-4 sm:p-10",
+									"relative col-start-1 row-start-1 flex min-w-0 flex-col",
 									switched && "lp-swap",
 								)}
 							>
-								<Suspense fallback={<DemoPlaceholder />}>
-									{near ? <demo.Block /> : <DemoPlaceholder />}
-								</Suspense>
+								<div className="flex flex-1 items-center justify-center p-4 sm:p-10">
+									<Suspense fallback={<DemoPlaceholder />}>
+										{near ? <demo.Block /> : <DemoPlaceholder />}
+									</Suspense>
+								</div>
+								{/* As tall as the longest one, so the demo above never moves. */}
+								<pre className="min-h-[9rem] overflow-x-auto overscroll-x-contain border-t bg-card p-4 font-mono text-[11.5px] leading-[1.75] sm:px-6 sm:text-[12.5px]">
+									<code>
+										<Highlighted lines={demo.code} />
+									</code>
+								</pre>
 							</div>
 						</Activity>
 					))}

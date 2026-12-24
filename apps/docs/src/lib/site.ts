@@ -1,5 +1,6 @@
 export const SITE = {
-	url: "https://stepperize.com",
+	/** With `www`: the bare domain redirects to it, and a canonical URL must not redirect. */
+	url: "https://www.stepperize.com",
 	name: "Stepperize",
 	/** Brand suffix appended to page titles. */
 	titleSuffix: "Stepperize",

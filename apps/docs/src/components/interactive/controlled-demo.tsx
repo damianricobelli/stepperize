@@ -174,7 +174,7 @@ export function ControlledDemo() {
 							accepted
 								? "text-emerald-700 dark:text-emerald-300"
 								: rejected
-									? "text-red-600 dark:text-red-300"
+									? "text-red-700 dark:text-red-300"
 									: ""
 						}`}
 					>

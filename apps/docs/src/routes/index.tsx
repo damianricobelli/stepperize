@@ -14,17 +14,22 @@ export const Route = createFileRoute("/")({
 	component: Home,
 	head: () => {
 		const meta = homeMeta();
+		const head = seo({
+			fullTitle: meta.title,
+			description: meta.description,
+			socialTitle: meta.socialTitle,
+			socialDescription: meta.socialDescription,
+			socialSection: meta.socialSection,
+			keywords: homeKeywords(),
+			canonical: "/",
+			type: "website",
+		});
 		return {
-			...seo({
-				fullTitle: meta.title,
-				description: meta.description,
-				socialTitle: meta.socialTitle,
-				socialDescription: meta.socialDescription,
-				socialSection: meta.socialSection,
-				keywords: homeKeywords(),
-				canonical: "/",
-				type: "website",
-			}),
+			...head,
+			links: [
+				...head.links,
+				{ rel: "alternate", type: "text/markdown", href: "/index.md" },
+			],
 			scripts: [
 				jsonLdScript(softwareApplicationLd()),
 				jsonLdScript(softwareSourceCodeLd()),

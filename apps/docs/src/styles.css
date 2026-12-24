@@ -35,6 +35,8 @@
   --popover: oklch(100% 0 0);
   --popover-foreground: oklch(20.5% 0.012 268);
   --primary: oklch(55% 0.22 264);
+  /* The brand blue as text: darker, or lighter on dark, to keep 4.5:1 on tinted surfaces. */
+  --primary-text: oklch(51% 0.22 264);
   --primary-foreground: oklch(100% 0 0);
   --secondary: oklch(96.4% 0.004 270);
   --secondary-foreground: oklch(20.5% 0.012 268);
@@ -111,7 +113,9 @@
   --card-foreground: oklch(96% 0.003 270);
   --popover: oklch(19.5% 0.007 270);
   --popover-foreground: oklch(96% 0.003 270);
-  --primary: oklch(60.5% 0.2 264);
+  /* White text on it needs 4.5:1. */
+  --primary: oklch(56% 0.21 264);
+  --primary-text: oklch(68% 0.17 264);
   --primary-foreground: oklch(100% 0 0);
   --secondary: oklch(24% 0.009 270);
   --secondary-foreground: oklch(96% 0.003 270);
@@ -232,6 +236,9 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  /* `text-primary` only: Tailwind reads `--text-color-*` before `--color-*`. */
+  --text-color-primary: var(--primary-text);
+  --text-color-fd-primary: var(--primary-text);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -583,6 +590,17 @@ figure.shiki > div.absolute:has(> button) {
   [data-rail-card] .animate-spin {
     animation: none;
   }
+}
+
+/*
+ * Two colors of the GitHub themes miss 4.5:1 on our surfaces: comments on
+ * dark and parameters on light. They are inline variables, hence !important.
+ */
+[style*="--shiki-dark:#6A737D" i] {
+  --shiki-dark: #8b949e !important;
+}
+[style*="--shiki-light:#E36209" i] {
+  --shiki-light: #b45309 !important;
 }
 
 /* ── Blocks gallery code blocks (Shiki dual-theme via CSS vars) ─────────── */

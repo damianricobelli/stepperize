@@ -12,7 +12,7 @@ import { FlowLogic } from "./flow-logic";
 import { choiceOf, docPath, useFramework } from "./framework-choice";
 import { FrameworkPicker, Frameworks } from "./frameworks";
 import { HeroPlayground } from "./hero-playground";
-import { InstallTabs } from "./install-tabs";
+import { InstallCommand, InstallTabs } from "./install-tabs";
 import { GitHubMark } from "./shared";
 import { StatBar } from "./social-proof";
 
@@ -27,7 +27,7 @@ function useGetStarted() {
 
 /**
  * The homepage, in the order a visitor's questions arrive: what is it (hero),
- * can I see it work (playground), can I trust it (stats), why not hand-roll it
+ * can I see it work in my framework (playground), can I trust it (stats), why not hand-roll it
  * (before/after), what can it do (flow logic + capabilities), does it fit my
  * stack (frameworks), how fast can I ship (blocks), and how do I start (final
  * CTA). React is the main binding and the default; a visitor who picks another
@@ -60,7 +60,7 @@ function Hero() {
 		<section className="relative overflow-clip">
 			<HeroBackdrop />
 
-			<div className="relative mx-auto w-full max-w-7xl px-4 pt-10 pb-16 sm:px-6 sm:pt-20 sm:pb-20 lg:pt-24 lg:pb-28">
+			<div className="relative mx-auto w-full max-w-7xl px-4 pt-8 pb-16 sm:px-6 sm:pt-14 sm:pb-20 lg:pt-16 lg:pb-28">
 				<div className="mx-auto flex max-w-4xl flex-col items-center text-center">
 					<Link
 						to="/studio"
@@ -91,7 +91,7 @@ function Hero() {
 
 					<h1
 						// Moves, never fades: the headline is the largest paint (LCP).
-						className="lp-settle mt-7 text-[2.5rem] leading-[1.04] font-semibold tracking-[-0.045em] sm:text-6xl lg:text-[4.5rem]"
+						className="lp-settle mt-6 text-[2.5rem] leading-[1.04] font-semibold tracking-[-0.045em] sm:text-6xl lg:text-[4.5rem]"
 					>
 						The <span className="text-primary">type-safe</span> way to build{" "}
 						<span className="whitespace-nowrap">multi-step</span> flows.
@@ -105,15 +105,12 @@ function Hero() {
 						className="lp-rise flex w-full flex-col items-center"
 						style={{ animationDelay: "80ms" }}
 					>
-						<FrameworkPicker className="mt-5" />
-
-						<p className="mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+						<p className="mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
 							Define your steps once. Stepperize infers every id, guards every
-							move, and tells you exactly why a navigation failed, while your
-							markup, forms, and design system stay yours.
+							move and tells you why one was refused. The UI stays yours.
 						</p>
 
-						<div className="mt-8 flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row">
+						<div className="mt-7 flex w-full flex-col items-center gap-3 sm:w-auto sm:flex-row">
 							<Link
 								to="/docs/$"
 								params={{ _splat: getStarted }}
@@ -122,32 +119,22 @@ function Hero() {
 								Get started
 								<ArrowRight aria-hidden />
 							</Link>
-							{/* The blocks are shadcn/ui components for React: the button says so. */}
-							<Link
-								to="/blocks"
-								className={cta({
-									variant: "secondary",
-									size: "lg",
-									className: "w-full sm:w-auto",
-								})}
-							>
-								<FrameworkIcon id="react" />
-								Browse React blocks
-							</Link>
-						</div>
-
-						<div className="mt-6 flex w-full justify-center">
-							<InstallTabs />
+							{/* As wide as the longest package, so a pick never moves the row. */}
+							<InstallCommand className="w-full sm:w-72" />
 						</div>
 					</div>
 				</div>
 
-				<div className="lp-lift mx-auto mt-12 max-w-6xl sm:mt-16">
+				<div className="lp-lift mx-auto mt-9 max-w-6xl sm:mt-12">
+					{/*
+					 * The page's one framework choice sits on the code it changes, and
+					 * close enough to the install command for both to be seen moving.
+					 */}
+					<FrameworkPicker className="mb-4" />
 					<HeroPlayground />
 					<p className="mx-auto mt-4 max-w-2xl text-center text-[13px] text-balance text-muted-foreground">
-						Live: type an email, step through, then place the order. The
-						highlighted lines follow the panel, in whichever framework you pick
-						for the code: every binding runs the same flow.
+						The preview is live: the highlighted lines follow it, and every
+						binding runs the same flow.
 					</p>
 				</div>
 

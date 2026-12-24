@@ -19,7 +19,7 @@ import {
 import { CodeFrame, Section, SectionHeading } from "./shared";
 
 /**
- * The hero's framework row, and the one choice the rest of the page follows:
+ * The framework row on the hero's code, and the choice the page follows:
  * the playground's code, the install command, the frameworks section and the
  * "Get started" links. React is pressed until the visitor picks another.
  */
@@ -319,10 +319,7 @@ export function Frameworks() {
 
 	return (
 		<Section id="frameworks" className="border-t">
-			<SectionHeading
-				eyebrow="One engine, your framework"
-				title="React first. Not React only."
-			>
+			<SectionHeading title="React first. Not React only.">
 				You define the flow once, in plain TypeScript. Each framework then reads
 				it the way that framework reads anything else. Pick yours: the
 				definition does not change.
@@ -396,7 +393,7 @@ export function Frameworks() {
 					<Link
 						to="/docs/$"
 						params={{ _splat: docPath(current.id, "intro") }}
-						className="group hit-44 mt-4 inline-flex items-center gap-1 self-start rounded-sm text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring lg:mt-auto lg:pt-4"
+						className="group hit-44 mt-4 inline-flex items-center gap-1 self-start rounded-sm text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
 					>
 						{current.title} docs
 						<ArrowRight

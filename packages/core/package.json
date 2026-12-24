@@ -82,7 +82,7 @@
 	"devDependencies": {
 		"@typescript/native": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
-		"axe-core": "4.14.0",
+		"axe-core": "4.14.1",
 		"playwright": "catalog:",
 		"tsup": "catalog:",
 		"typescript": "catalog:legacy-tooling",

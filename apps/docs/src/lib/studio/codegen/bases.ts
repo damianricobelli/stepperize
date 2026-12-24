@@ -41,22 +41,11 @@ export type Binding = ControlledBinding | NamedBinding;
 
 /** Components with their own value, bound with a value and a change callback (or a name + default). */
 export type ValueKind =
-	| "checked"
-	| "multi"
-	| "choice"
-	| "slider"
-	| "otp"
-	| "date";
+	"checked" | "multi" | "choice" | "slider" | "otp" | "date";
 
 /** Value components that can report an invalid state. */
 export type InvalidTarget =
-	| "checkbox"
-	| "switch"
-	| "radio"
-	| "select"
-	| "slider"
-	| "otp"
-	| "date";
+	"checkbox" | "switch" | "radio" | "select" | "slider" | "otp" | "date";
 
 export type Kit = {
 	base: Base;

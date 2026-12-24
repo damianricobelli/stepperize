@@ -1,9 +1,8 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
-import browserCollections from "collections/browser";
 import { useFumadocsLoader } from "fumadocs-core/source/client";
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
-import { type DocsPageProps, renderDocsPage } from "@/components/docs-page";
+import { DocsPageContent, type DocsPageProps } from "@/components/docs-page";
 import { DocsSwitcher } from "@/components/docs-switcher";
 import {
 	getCanonicalDocsPath,
@@ -44,7 +43,7 @@ import {
 	techArticleLd,
 } from "@/lib/seo";
 import { serializeLoaderData } from "@/lib/serialize-loader-data";
-import { source } from "@/lib/source";
+import { docsClient, source } from "@/lib/source";
 
 // The Blocks docs section was promoted to a first-class gallery at `/blocks`.
 // Map the retired docs pages to the matching gallery category.
@@ -93,7 +92,7 @@ export const Route = createFileRoute("/docs/$")({
 			},
 		});
 
-		await clientLoader.preload(data.path);
+		await docsClient.getPage(data.path)?.preload();
 		return data;
 	},
 	head: ({ params, loaderData }) => {
@@ -256,7 +255,7 @@ const loadDocsPage = createServerFn({ method: "GET" })
 				})),
 			),
 			// A page that includes a shared concept is edited there.
-			editPath: `apps/docs/${compiledEditSource(page)}`,
+			editPath: `apps/docs/${compiledEditSource(page.path, await page.data.load())}`,
 			// Every version names its FAQ page `faq`.
 			faq:
 				pageSlugs.at(-1) === "faq"
@@ -264,6 +263,7 @@ const loadDocsPage = createServerFn({ method: "GET" })
 					: undefined,
 			full: page.data.full,
 			lastModified: page.data.lastModified?.toISOString(),
+			markdownUrl: `${getCanonicalDocsPath(data.slugs)}.md`,
 			pageTree: await source.serializePageTree(pageTree),
 			version: getDocsVersion(data.slugs),
 			path: page.path,
@@ -272,7 +272,6 @@ const loadDocsPage = createServerFn({ method: "GET" })
 				versions: getVersionOptions(data.slugs),
 			},
 			title: page.data.title,
-			toc: [],
 		} satisfies DocsPageProps & {
 			breadcrumb: ReturnType<typeof docsBreadcrumb>;
 			faq: ReturnType<typeof faqFromMarkdown> | undefined;
@@ -287,10 +286,6 @@ const loadDocsPage = createServerFn({ method: "GET" })
 		});
 	});
 
-const clientLoader = browserCollections.docs.createClientLoader({
-	component: renderDocsPage,
-});
-
 function Page() {
 	const data = useFumadocsLoader(Route.useLoaderData());
 
@@ -301,7 +296,7 @@ function Page() {
 			tabs={false}
 			tree={data.pageTree}
 		>
-			{clientLoader.useContent(data.path, data)}
+			<DocsPageContent {...data} />
 		</DocsLayout>
 	);
 }

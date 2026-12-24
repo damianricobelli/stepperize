@@ -130,7 +130,7 @@ function CategoryItem({
 		>
 			{icon}
 			<span className="min-w-0 flex-1 truncate">{label}</span>
-			<span className="text-xs tabular-nums opacity-70">{count}</span>
+			<span className="text-xs tabular-nums">{count}</span>
 		</button>
 	);
 }

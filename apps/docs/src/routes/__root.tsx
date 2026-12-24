@@ -50,7 +50,7 @@ export const Route = createRootRoute({
 			{ rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
 			{ rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
 			// Machine-readable docs index (https://llmstxt.org).
-			{ rel: "alternate", type: "text/plain", href: "/llms.txt" },
+			{ rel: "describedby", type: "text/plain", href: "/llms.txt" },
 		],
 	}),
 	shellComponent: RootDocument,
@@ -80,6 +80,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
 			</head>
 			<body className="flex min-h-screen flex-col">
 				<RootProvider
+					// Fumadocs 17 toggles the theme on a bare "d" by default.
+					theme={{ hotKey: false }}
 					search={{
 						// Fumadocs' dialog with the framework tags inside it, not in a
 						// footer that renders on the page while search is closed.

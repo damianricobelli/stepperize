@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        binding: [vue, svelte, solid, angular, lit]
+        binding: [vue, svelte, solid, solid-v2, angular, lit]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -39,8 +39,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @stepperize/${{ matrix.binding }} exec playwright install --with-deps --only-shell chromium
-      - run: pnpm --filter @stepperize/core build
-      - run: pnpm --filter @stepperize/${{ matrix.binding }} build
+      # With the packages of the workspace it needs: core, and Solid 2 for solid.
+      - run: pnpm --filter "@stepperize/${{ matrix.binding }}..." build
       - run: pnpm --filter @stepperize/${{ matrix.binding }} typecheck
       - run: pnpm --filter @stepperize/${{ matrix.binding }} test
       - name: Build, typecheck and test against the lowest version of each peer range

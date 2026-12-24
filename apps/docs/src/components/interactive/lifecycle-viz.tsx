@@ -276,7 +276,7 @@ export function LifecycleViz() {
 							accepted
 								? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
 								: rejected
-									? "bg-red-500/10 text-red-600 dark:text-red-300"
+									? "bg-red-500/10 text-red-700 dark:text-red-300"
 									: "bg-muted text-muted-foreground"
 						}`}
 					>
@@ -292,7 +292,7 @@ export function LifecycleViz() {
 						) : (
 							events.map((event, index) => (
 								<li key={index} className="flex gap-2">
-									<span className="text-foreground/30 tabular-nums">
+									<span className="text-foreground/60 tabular-nums">
 										{String(index + 1).padStart(2, "0")}
 									</span>
 									<span className="break-all">{event}</span>

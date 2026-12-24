@@ -87,7 +87,7 @@ export function Eyebrow({ children }: { children: ReactNode }) {
 }
 
 /**
- * Eyebrow + title + lede, the opening of every landing section. One component
+ * Title and lede (and an eyebrow, when it adds something), the opening of every landing section. One component
  * so rhythm and type scale stay identical from section to section.
  */
 export function SectionHeading({
@@ -97,7 +97,8 @@ export function SectionHeading({
 	align = "start",
 	className,
 }: {
-	eyebrow: ReactNode;
+	/** Only when it says something the title does not, such as who it is for. */
+	eyebrow?: ReactNode;
 	title: ReactNode;
 	children?: ReactNode;
 	align?: "start" | "center";
@@ -111,8 +112,13 @@ export function SectionHeading({
 				className,
 			)}
 		>
-			<Eyebrow>{eyebrow}</Eyebrow>
-			<h2 className="mt-3 text-[1.875rem] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[2.5rem]">
+			{eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
+			<h2
+				className={cn(
+					"text-[1.875rem] font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[2.5rem]",
+					eyebrow != null && "mt-3",
+				)}
+			>
 				{title}
 			</h2>
 			{children && (
@@ -156,7 +162,7 @@ export const C = ({ children }: { children: ReactNode }) => (
 );
 /** Punctuation / dim syntax. */
 export const P = ({ children }: { children: ReactNode }) => (
-	<span className="text-foreground/45">{children}</span>
+	<span className="text-foreground/65">{children}</span>
 );
 
 /**

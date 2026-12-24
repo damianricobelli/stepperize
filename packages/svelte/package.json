@@ -30,18 +30,18 @@
 		"dist"
 	],
 	"type": "module",
-	"svelte": "./dist/index.js",
-	"types": "./dist/index.d.ts",
+	"svelte": "./dist/src/index.js",
+	"types": "./dist/types/index.d.ts",
 	"exports": {
 		".": {
-			"types": "./dist/index.d.ts",
-			"svelte": "./dist/index.js",
-			"default": "./dist/index.js"
+			"types": "./dist/types/index.d.ts",
+			"svelte": "./dist/src/index.js",
+			"default": "./dist/src/index.js"
 		},
 		"./headless": {
-			"types": "./dist/headless.d.ts",
-			"svelte": "./dist/headless.js",
-			"default": "./dist/headless.js"
+			"types": "./dist/types/headless.d.ts",
+			"svelte": "./dist/src/headless.js",
+			"default": "./dist/src/headless.js"
 		}
 	},
 	"scripts": {
@@ -61,13 +61,13 @@
 		"svelte": "^5.33.5"
 	},
 	"devDependencies": {
-		"@sveltejs/package": "^3.0.3",
-		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"@sveltejs/package": "^4.0.1",
+		"@sveltejs/vite-plugin-svelte": "^7.4.0",
 		"@vitest/browser-playwright": "catalog:",
-		"axe-core": "4.14.0",
+		"axe-core": "4.14.1",
 		"playwright": "catalog:",
-		"svelte": "^5.59.1",
-		"svelte-check": "^4.7.8",
+		"svelte": "^5.63.0",
+		"svelte-check": "^4.8.2",
 		"tsup": "catalog:",
 		"typescript": "catalog:legacy-tooling",
 		"vite": "catalog:",

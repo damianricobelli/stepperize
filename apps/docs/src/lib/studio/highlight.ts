@@ -7,12 +7,7 @@
  */
 
 export type TokenKind =
-	| "plain"
-	| "keyword"
-	| "string"
-	| "tag"
-	| "comment"
-	| "number";
+	"plain" | "keyword" | "string" | "tag" | "comment" | "number";
 export type Token = { kind: TokenKind; text: string };
 
 const KEYWORDS = new Set(
