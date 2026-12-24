@@ -12,9 +12,9 @@ import {
 } from "@/lib/frameworks";
 
 /**
- * The framework a visitor reads the landing page in. Picked once (in the hero,
- * the playground, the install command or the frameworks section) and followed
- * everywhere it matters.
+ * The framework a visitor reads the landing page in. Picked once (on the hero's
+ * playground, in the frameworks section or in the last install command) and
+ * followed everywhere it matters.
  *
  * The server always renders the main binding. The stored choice is read after
  * hydration through `useSyncExternalStore`, whose server snapshot is the
@@ -100,6 +100,7 @@ type DocPage =
 	| "forms"
 	| "primitives"
 	| "shared-state"
+	| "persistence"
 	| "url"
 	| "api";
 
@@ -134,6 +135,12 @@ const PAGES: Record<DocPage, (id: DocsFramework) => string> = {
 		id === "html" || id === CORE_FRAMEWORK
 			? "core/create-stepper"
 			: `${id}/guides/shared-state`,
+	persistence: (id) =>
+		id === "html"
+			? "html/guides/server-rendered"
+			: id === CORE_FRAMEWORK
+				? "core/create-stepper"
+				: `${id}/guides/persistence`,
 	url: (id) =>
 		id === "html"
 			? "html/guides/server-rendered"

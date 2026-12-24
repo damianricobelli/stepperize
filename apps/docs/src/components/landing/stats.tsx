@@ -64,7 +64,17 @@ async function fetchJson(url: string): Promise<unknown | null> {
 	}
 }
 
-async function fetchStats(): Promise<Stats> {
+let inflight: Promise<Stats> | undefined;
+
+/** One request per page: the header and the stat bar ask at the same time. */
+function fetchStats(): Promise<Stats> {
+	inflight ??= requestStats().finally(() => {
+		inflight = undefined;
+	});
+	return inflight;
+}
+
+async function requestStats(): Promise<Stats> {
 	const [repo, npm] = await Promise.all([
 		fetchJson(`https://api.github.com/repos/${REPO}`),
 		fetchJson(

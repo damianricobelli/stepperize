@@ -20,22 +20,10 @@ import {
 } from "react";
 import { FrameworkIcon } from "@/components/framework-icon";
 import { Input } from "@/components/ui/input";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
-import { DEFAULT_FRAMEWORK, type DocsFramework } from "@/lib/frameworks";
+import type { DocsFramework } from "@/lib/frameworks";
 import { cn } from "@/lib/utils";
 import { Tokens } from "./code";
-import {
-	CHOICE_LABELS,
-	CHOICES,
-	setFramework,
-	useFramework,
-} from "./framework-choice";
+import { useFramework } from "./framework-choice";
 import { HERO_MAX_LINES, HERO_SOURCES, type LineMap } from "./hero-code";
 
 /* ────────────────────────────── the flow ─────────────────────────────── */
@@ -57,6 +45,8 @@ type Method = "next" | "prev" | "goTo";
  * `target` is the step a `goTo()` (a click on the step list) asked for.
  */
 type LastCall = {
+	/** Counts up, so two equal calls in a row are still two rows of the log. */
+	seq: number;
 	method: Method;
 	from: StepId;
 	target?: StepId;
@@ -72,12 +62,14 @@ type ShippingId = keyof typeof SHIPPING;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const DEMO_EMAIL = "ada@lovelace.dev";
 const ORDER_DELAY_MS = 900;
+/** What fits next to the longest snippet. Phones show the last one only. */
+const MAX_CALLS = 6;
 
 /* ───────────────────────────── component ─────────────────────────────── */
 
 /**
  * The hero is the product explaining itself: a real Stepperize instance on the
- * right, the code that drives it on the left, and an inspector strip that
+ * right, the code that drives it on the left, and, under the form, a log that
  * prints the typed result of every navigation call. The highlighted lines
  * follow the live state, so "what does this code do?" answers itself.
  *
@@ -90,7 +82,9 @@ export function HeroPlayground() {
 	const framework = useFramework();
 	const [email, setEmail] = useState("");
 	const [shipping, setShipping] = useState<ShippingId>("standard");
-	const [lastCall, setLastCall] = useState<LastCall | null>(null);
+	// Newest first: the log under the form, and the guard line of the code.
+	const [calls, setCalls] = useState<LastCall[]>([]);
+	const lastCall = calls[0] ?? null;
 	// 0 until the first move, so the first step does not animate in on load.
 	const [direction, setDirection] = useState<0 | 1 | -1>(0);
 	// The guard reads the latest email without re-creating the stepper options.
@@ -128,8 +122,10 @@ export function HeroPlayground() {
 						method === "goTo" && target
 							? await stepper.goTo(target)
 							: await stepper[method === "prev" ? "prev" : "next"]();
-					// Every call lands in the inspector, so it never shows a stale result.
-					setLastCall({ method, from, target, result });
+					setCalls((prev) => [
+						{ seq: (prev[0]?.seq ?? 0) + 1, method, from, target, result },
+						...prev.slice(0, MAX_CALLS - 1),
+					]);
 					if (!result.accepted && result.reason === "guard") {
 						rejectEmail(emailInputRef.current);
 					}
@@ -138,7 +134,7 @@ export function HeroPlayground() {
 					stepper.reset();
 					setEmail("");
 					setShipping("standard");
-					setLastCall(null);
+					setCalls([]);
 				};
 				const rejected =
 					lastCall?.result.accepted === false &&
@@ -151,9 +147,9 @@ export function HeroPlayground() {
 							file={HERO_SOURCES[framework].file}
 						/>
 						{/*
-						 * Desktop: code | preview, inspector across the bottom.
-						 * Phones: preview, then the inspector right under it (so the
-						 * result of a tap is on screen), then the code.
+						 * Desktop: code | preview, with the log filling what the form
+						 * leaves of the column. Phones: preview, the last call right
+						 * under it (so the result of a tap is on screen), then the code.
 						 */}
 						<div className="grid lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]">
 							<CodePane
@@ -161,141 +157,151 @@ export function HeroPlayground() {
 								index={stepper.index}
 								guardLine={getGuardLine(lastCall, stepper.isPending)}
 							/>
-							<div className="order-1 flex min-w-0 flex-col bg-background/40 p-5 sm:p-6 lg:order-none lg:border-l">
-								<div className="flex items-start justify-between gap-3">
-									<div className="min-w-0">
-										<p className="text-[15px] font-semibold tracking-tight">
-											{stepper.current.title}
-										</p>
-										<p className="truncate text-[13px] text-muted-foreground">
-											{stepper.current.hint}
-										</p>
+							<div className="order-1 flex min-w-0 flex-col bg-background/40 lg:order-none lg:border-l">
+								<div className="p-5 sm:p-6">
+									<div className="flex items-start justify-between gap-3">
+										<div className="min-w-0">
+											<p className="text-[15px] font-semibold tracking-tight">
+												{stepper.current.title}
+											</p>
+											<p className="truncate text-[13px] text-muted-foreground">
+												{stepper.current.hint}
+											</p>
+										</div>
+										<span className="shrink-0 rounded-full border bg-card px-2 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
+											{stepper.index + 1} / {stepper.steps.length}
+										</span>
 									</div>
-									<span className="shrink-0 rounded-full border bg-card px-2 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
-										{stepper.index + 1} / {stepper.steps.length}
-									</span>
-								</div>
 
-								<Stepper.List className="mt-5 flex items-center">
-									{(step, index) => (
-										<Stepper.Item
-											key={step.id}
-											step={step.id}
-											className="group/item flex items-center not-last:flex-1"
-										>
-											<Stepper.Trigger
-												aria-label={step.title}
-												// The list's own goTo(), run here so its result is shown.
-												onClick={(event) => {
-													event.preventDefault();
-													if (!stepper.isPending) void run("goTo", step.id);
-												}}
-												className="pressable hit-44 group/trigger flex rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:active:scale-100"
+									<Stepper.List className="mt-5 flex items-center">
+										{(step, index) => (
+											<Stepper.Item
+												key={step.id}
+												step={step.id}
+												className="group/item flex items-center not-last:flex-1"
 											>
-												<Stepper.Indicator className="flex size-8 items-center justify-center rounded-full border text-xs font-semibold tabular-nums transition-[background-color,border-color,color,box-shadow] duration-200 ease-out-strong group-data-[state=current]/trigger:border-primary group-data-[state=current]/trigger:bg-primary group-data-[state=current]/trigger:text-primary-foreground group-data-[state=current]/trigger:shadow-[0_0_0_4px] group-data-[state=current]/trigger:shadow-primary/15 group-data-[state=complete]/trigger:border-primary/30 group-data-[state=complete]/trigger:bg-primary/10 group-data-[state=complete]/trigger:text-primary group-data-[state=pending]/trigger:bg-muted group-data-[state=pending]/trigger:text-muted-foreground">
-													{stepper.state(step.id) === "complete" ? (
-														<Check
-															className="lp-swap size-3.5"
-															strokeWidth={3}
-															aria-hidden
-														/>
-													) : (
-														index + 1
-													)}
-												</Stepper.Indicator>
-											</Stepper.Trigger>
-											{index < stepper.steps.length - 1 && (
-												<span
-													aria-hidden
-													className="relative mx-2 h-0.5 flex-1 overflow-hidden rounded-full bg-border"
+												<Stepper.Trigger
+													aria-label={step.title}
+													// The list's own goTo(), run here so its result is shown.
+													onClick={(event) => {
+														event.preventDefault();
+														if (!stepper.isPending) void run("goTo", step.id);
+													}}
+													className="pressable hit-44 group/trigger flex rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:active:scale-100"
 												>
-													<span className="absolute inset-0 origin-left scale-x-0 rounded-full bg-primary transition-transform duration-300 ease-in-out-strong group-data-[state=complete]/item:scale-x-100 motion-reduce:transition-none" />
-												</span>
-											)}
-										</Stepper.Item>
-									)}
-								</Stepper.List>
+													<Stepper.Indicator className="flex size-8 items-center justify-center rounded-full border text-xs font-semibold tabular-nums transition-[background-color,border-color,color,box-shadow] duration-200 ease-out-strong group-data-[state=current]/trigger:border-primary group-data-[state=current]/trigger:bg-primary group-data-[state=current]/trigger:text-primary-foreground group-data-[state=current]/trigger:shadow-[0_0_0_4px] group-data-[state=current]/trigger:shadow-primary/15 group-data-[state=complete]/trigger:border-primary/30 group-data-[state=complete]/trigger:bg-primary/10 group-data-[state=complete]/trigger:text-primary group-data-[state=pending]/trigger:bg-muted group-data-[state=pending]/trigger:text-muted-foreground">
+														{stepper.state(step.id) === "complete" ? (
+															<Check
+																className="lp-swap size-3.5"
+																strokeWidth={3}
+																aria-hidden
+															/>
+														) : (
+															index + 1
+														)}
+													</Stepper.Indicator>
+												</Stepper.Trigger>
+												{index < stepper.steps.length - 1 && (
+													<span
+														aria-hidden
+														className="relative mx-2 h-0.5 flex-1 overflow-hidden rounded-full bg-border"
+													>
+														<span className="absolute inset-0 origin-left scale-x-0 rounded-full bg-primary transition-transform duration-300 ease-in-out-strong group-data-[state=complete]/item:scale-x-100 motion-reduce:transition-none" />
+													</span>
+												)}
+											</Stepper.Item>
+										)}
+									</Stepper.List>
 
-								<div className="relative mt-5 min-h-[196px] flex-1">
-									<div
-										key={stepper.current.id}
-										// No entrance on first paint (it would play during
-										// hydration); after that, a short slide in the
-										// direction of travel. Transform and opacity only.
-										className={
-											direction === 1
-												? "lp-from-right"
-												: direction === -1
-													? "lp-from-left"
-													: undefined
-										}
-									>
-										{stepper.match({
-											account: () => (
-												<AccountStep
-													inputRef={emailInputRef}
-													email={email}
-													onEmailChange={setEmail}
-													invalid={rejected && stepper.current.id === "account"}
-													onSubmit={() => run("next")}
-												/>
-											),
-											shipping: () => (
-												<ShippingStep value={shipping} onChange={setShipping} />
-											),
-											review: () => (
-												<ReviewStep email={email} shipping={shipping} />
-											),
-											done: () => (
-												<DoneStep email={email} onRestart={restart} />
-											),
-										})}
+									{/* One height for every step: moving never shifts the log below. */}
+									<div className="mt-5 flex min-h-[17.5rem] flex-col">
+										<div className="relative flex-1">
+											<div
+												key={stepper.current.id}
+												// No entrance on first paint (it would play during
+												// hydration); after that, a short slide in the
+												// direction of travel. Transform and opacity only.
+												className={
+													direction === 1
+														? "lp-from-right"
+														: direction === -1
+															? "lp-from-left"
+															: undefined
+												}
+											>
+												{stepper.match({
+													account: () => (
+														<AccountStep
+															inputRef={emailInputRef}
+															email={email}
+															onEmailChange={setEmail}
+															invalid={
+																rejected && stepper.current.id === "account"
+															}
+															onSubmit={() => run("next")}
+														/>
+													),
+													shipping: () => (
+														<ShippingStep
+															value={shipping}
+															onChange={setShipping}
+														/>
+													),
+													review: () => (
+														<ReviewStep email={email} shipping={shipping} />
+													),
+													done: () => (
+														<DoneStep email={email} onRestart={restart} />
+													),
+												})}
+											</div>
+										</div>
+
+										{!stepper.isLast && (
+											<div className="mt-5 flex items-center justify-between gap-3 border-t pt-4">
+												<button
+													type="button"
+													onClick={() => run("prev")}
+													disabled={stepper.isFirst || stepper.isPending}
+													className="pressable inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm pointer-coarse:h-11 font-medium text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
+												>
+													<ArrowLeft className="size-4" aria-hidden />
+													Back
+												</button>
+												<button
+													type="button"
+													onClick={() => run("next")}
+													disabled={stepper.isPending}
+													className="pressable inline-flex h-9 min-w-30 items-center pointer-coarse:h-11 justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/25 outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-80"
+												>
+													{stepper.isPending ? (
+														<>
+															<Loader2
+																className="size-4 animate-spin"
+																aria-hidden
+															/>
+															Placing…
+														</>
+													) : stepper.current.id === "review" ? (
+														"Place order"
+													) : (
+														<>
+															Continue
+															<ArrowRight className="size-4" aria-hidden />
+														</>
+													)}
+												</button>
+											</div>
+										)}
 									</div>
 								</div>
-
-								{!stepper.isLast && (
-									<div className="mt-5 flex items-center justify-between gap-3 border-t pt-4">
-										<button
-											type="button"
-											onClick={() => run("prev")}
-											disabled={stepper.isFirst || stepper.isPending}
-											className="pressable inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm pointer-coarse:h-11 font-medium text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
-										>
-											<ArrowLeft className="size-4" aria-hidden />
-											Back
-										</button>
-										<button
-											type="button"
-											onClick={() => run("next")}
-											disabled={stepper.isPending}
-											className="pressable inline-flex h-9 min-w-30 items-center pointer-coarse:h-11 justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm shadow-primary/25 outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:opacity-80"
-										>
-											{stepper.isPending ? (
-												<>
-													<Loader2
-														className="size-4 animate-spin"
-														aria-hidden
-													/>
-													Placing…
-												</>
-											) : stepper.current.id === "review" ? (
-												"Place order"
-											) : (
-												<>
-													Continue
-													<ArrowRight className="size-4" aria-hidden />
-												</>
-											)}
-										</button>
-									</div>
-								)}
+								<Inspector
+									id={stepper.current.id}
+									index={stepper.index}
+									isPending={stepper.isPending}
+									calls={calls}
+								/>
 							</div>
-							<Inspector
-								id={stepper.current.id}
-								index={stepper.index}
-								isPending={stepper.isPending}
-								lastCall={lastCall}
-							/>
 						</div>
 					</>
 				);
@@ -386,7 +392,9 @@ function WindowBar({ isPending, file }: { isPending: boolean; file: string }) {
 						isPending ? "bg-amber-500" : "bg-emerald-500",
 					)}
 				/>
-				Live<span className="max-lg:hidden">&nbsp;preview</span>
+				<span>
+					Live<span className="max-lg:hidden"> preview, in React</span>
+				</span>
 			</span>
 		</div>
 	);
@@ -409,26 +417,17 @@ function CodePane({
 	index: number;
 	guardLine: GuardHighlight;
 }) {
-	const { lines, map } = HERO_SOURCES[framework];
+	const { file, lines, map } = HERO_SOURCES[framework];
 	const active = new Set([map.steps[index], map.render[index]]);
-	const isMain = framework === DEFAULT_FRAMEWORK;
 	const guard = guardLine && map.guard[guardLine.line];
 
 	return (
-		<div className="order-3 flex min-w-0 flex-col bg-card lg:order-none">
-			<div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 sm:px-4">
-				<FrameworkSelect value={framework} />
-				{/*
-				 * The preview on the right is the React binding. Every binding
-				 * runs the same core flow, so the state it shows is what this
-				 * code would do too: say so, without making a fuss.
-				 */}
-				<p className="text-[11px] leading-snug text-muted-foreground sm:ml-auto">
-					{isMain
-						? "The code behind the preview"
-						: "Same core flow as the preview, which runs React"}
-				</p>
-			</div>
+		<div className="order-2 flex min-w-0 flex-col bg-card lg:order-none">
+			{/* Phones: the code comes after the preview, so it needs its own title. */}
+			<p className="flex items-center gap-1.5 border-y bg-muted/40 px-4 py-2.5 font-mono text-xs text-muted-foreground lg:hidden">
+				<FrameworkIcon id={framework} className="size-3.5" />
+				{file}
+			</p>
 			<div className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain">
 				{/* --lh drives both the text and the highlight bars, so they stay in register. */}
 				<pre
@@ -487,40 +486,6 @@ function CodePane({
 	);
 }
 
-/** Picks the framework the code is shown in: the same choice as the rest of the page. */
-function FrameworkSelect({ value }: { value: DocsFramework }) {
-	return (
-		<Select
-			items={CHOICE_LABELS}
-			value={value}
-			onValueChange={(id) => {
-				if (id) setFramework(id);
-			}}
-		>
-			<SelectTrigger
-				size="sm"
-				aria-label="Show the code in"
-				className="hit-44 h-7 gap-1.5 bg-background pr-1.5 pl-2 text-xs font-medium dark:bg-background"
-			>
-				<FrameworkIcon id={value} className="size-3.5" />
-				<SelectValue />
-			</SelectTrigger>
-			<SelectContent
-				align="start"
-				alignItemWithTrigger={false}
-				aria-label="Show the code in"
-			>
-				{CHOICES.map((entry) => (
-					<SelectItem key={entry.id} value={entry.id}>
-						<FrameworkIcon id={entry.id} />
-						{entry.title}
-					</SelectItem>
-				))}
-			</SelectContent>
-		</Select>
-	);
-}
-
 function HighlightBar({ line }: { line: number }) {
 	return (
 		<span
@@ -536,52 +501,79 @@ function HighlightBar({ line }: { line: number }) {
 
 /* ───────────────────────────── inspector ─────────────────────────────── */
 
+/** What to do before there is a call to show. Phones have room for the first. */
+const TRY = [
+	"Press Continue without an email: the guard refuses the move.",
+	"Use the demo email and continue: the move is accepted.",
+	"Place the order: isPending is true while the guard awaits it.",
+];
+
+/**
+ * The flow's state, then every call and the typed result it resolved with. It
+ * takes the height the form leaves next to the code, so what a refused move
+ * returns stays readable after the next one.
+ */
 function Inspector({
 	id,
 	index,
 	isPending,
-	lastCall,
+	calls,
 }: {
 	id: StepId;
 	index: number;
 	isPending: boolean;
-	lastCall: LastCall | null;
+	calls: LastCall[];
 }) {
 	return (
-		<div className="order-2 flex flex-col gap-x-6 gap-y-2 border-y bg-muted/30 px-4 py-3 font-mono text-[11.5px] sm:flex-row sm:items-center sm:px-5 lg:order-none lg:col-span-2 lg:border-b-0">
-			<div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
+		<div className="flex min-h-29 flex-col border-t bg-muted/30 font-mono text-[11.5px] lg:flex-1">
+			<div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 pt-3 text-muted-foreground sm:px-6 lg:border-b lg:pb-3">
 				<Field label="current.id">
 					<span className="text-emerald-700 dark:text-emerald-300">"{id}"</span>
 				</Field>
 				<Field label="index">{index}</Field>
 				<Field label="isPending">
 					<span
-						className={isPending ? "text-amber-600 dark:text-amber-300" : ""}
+						className={isPending ? "text-amber-700 dark:text-amber-300" : ""}
 					>
 						{String(isPending)}
 					</span>
 				</Field>
 			</div>
-			<div className="flex min-w-0 items-start gap-2 sm:ml-auto sm:items-center">
-				<span className="shrink-0 text-muted-foreground">
-					{lastCall ? `${callLabel(lastCall)} →` : "result →"}
-				</span>
-				{lastCall ? (
-					<span
-						key={JSON.stringify(lastCall)}
-						className={cn(
-							"lp-from-below rounded-md px-1.5 py-0.5 [overflow-wrap:anywhere] sm:truncate",
-							lastCall.result.accepted
-								? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-								: "bg-red-500/10 text-red-700 dark:text-red-300",
-						)}
-					>
-						{formatResult(lastCall.result)}
-					</span>
-				) : (
-					<span className="truncate text-muted-foreground">press Continue</span>
-				)}
-			</div>
+			{calls.length === 0 ? (
+				<ul className="flex flex-col gap-2 px-5 pt-2 pb-3 font-sans text-[13px] leading-relaxed text-muted-foreground sm:px-6 lg:py-4">
+					{TRY.map((hint) => (
+						<li key={hint} className="not-first:max-lg:hidden">
+							{hint}
+						</li>
+					))}
+				</ul>
+			) : (
+				<ol
+					aria-label="Calls and their results, newest first"
+					className="flex flex-col gap-2 px-5 pt-2 pb-3 sm:px-6 lg:py-4"
+				>
+					{calls.map((call) => (
+						<li
+							key={call.seq}
+							className="lp-from-below flex min-h-5.5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 not-first:max-lg:hidden"
+						>
+							<span className="shrink-0 text-muted-foreground">
+								{callLabel(call)} →
+							</span>
+							<span
+								className={cn(
+									"rounded-md px-1.5 py-0.5 [overflow-wrap:anywhere]",
+									call.result.accepted
+										? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+										: "bg-red-500/10 text-red-700 dark:text-red-300",
+								)}
+							>
+								{formatResult(call.result)}
+							</span>
+						</li>
+					))}
+				</ol>
+			)}
 		</div>
 	);
 }

@@ -117,7 +117,7 @@ export function StatBar({ className }: { className?: string }) {
 	const stats = [
 		{
 			value: stars != null ? formatCompact(stars) : "Open source",
-			label: "GitHub stars",
+			label: stars != null ? "GitHub stars" : "MIT licensed, on GitHub",
 			href: GITHUB_URL,
 		},
 		{

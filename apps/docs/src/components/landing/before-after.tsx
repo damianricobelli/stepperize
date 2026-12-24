@@ -30,13 +30,14 @@ const MODES = {
 } as const;
 
 type Mode = keyof typeof MODES;
+const MODE_IDS = Object.keys(MODES) as Mode[];
 
 /**
  * The "why this library exists" section: the manual way every team writes the
- * first time, against the Stepperize version. One frame with a toggle instead
- * of two side-by-side columns, so the comparison is a single glance on a
- * phone too. Both versions share one grid cell, so the frame never jumps in
- * height when switching.
+ * first time, against the Stepperize version. Side by side where both fit, so
+ * nobody has to press anything to see the better half. Phones get a toggle
+ * instead of two long columns: both versions then share one grid cell, so the
+ * frame never jumps in height when switching.
  */
 export function BeforeAfter() {
 	const [mode, setMode] = useState<Mode>("without");
@@ -44,114 +45,106 @@ export function BeforeAfter() {
 
 	return (
 		<Section className="border-y bg-muted/30">
-			<div className="grid items-center gap-10 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16">
-				<div>
-					<SectionHeading
-						eyebrow="Why Stepperize"
-						title="Stop hand-rolling step state."
+			<SectionHeading
+				title={
+					<>
+						Stop <span className="whitespace-nowrap">hand-rolling</span> step
+						state.
+					</>
+				}
+			>
+				Every multi-step flow starts with an index, a switch and clamping logic,
+				then quietly rots as steps and rules pile up. Stepperize replaces all of
+				it with one typed instance.
+			</SectionHeading>
+
+			<fieldset className="relative mt-8 grid w-full grid-cols-2 rounded-xl border bg-card p-1 shadow-xs sm:inline-grid sm:w-auto lg:hidden">
+				<legend className="sr-only">Compare code</legend>
+				<span
+					aria-hidden
+					className={cn(
+						"absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-lg transition-[transform,background-color] duration-200 ease-out-strong",
+						mode === "with"
+							? "translate-x-full bg-primary"
+							: "translate-x-0 bg-foreground",
+					)}
+				/>
+				{MODE_IDS.map((m) => (
+					<button
+						key={m}
+						type="button"
+						aria-pressed={mode === m}
+						onClick={() => setMode(m)}
+						className={cn(
+							"pressable relative h-9 rounded-lg px-4 text-sm font-medium whitespace-nowrap pointer-coarse:h-10 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+							mode !== m && "text-muted-foreground hover:text-foreground",
+							mode === m &&
+								(m === "with" ? "text-primary-foreground" : "text-background"),
+						)}
 					>
-						Every multi-step flow starts with an index, a switch, and clamping
-						logic, then quietly rots as steps and rules pile up. Stepperize
-						replaces all of it with one typed instance.
-					</SectionHeading>
+						{MODES[m].label}
+					</button>
+				))}
+			</fieldset>
 
-					<fieldset className="relative mt-8 grid w-full grid-cols-2 rounded-xl border bg-card p-1 shadow-xs sm:inline-grid sm:w-auto">
-						<legend className="sr-only">Compare code</legend>
-						<span
-							aria-hidden
-							className={cn(
-								"absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-lg transition-[transform,background-color] duration-200 ease-out-strong",
-								mode === "with"
-									? "translate-x-full bg-primary"
-									: "translate-x-0 bg-foreground",
-							)}
-						/>
-						{(Object.keys(MODES) as Mode[]).map((m) => (
-							<button
-								key={m}
-								type="button"
-								aria-pressed={mode === m}
-								onClick={() => setMode(m)}
-								className={cn(
-									"pressable relative h-9 rounded-lg px-4 text-sm font-medium whitespace-nowrap pointer-coarse:h-10 outline-none focus-visible:ring-2 focus-visible:ring-ring",
-									mode !== m && "text-muted-foreground hover:text-foreground",
-									mode === m &&
-										(m === "with"
-											? "text-primary-foreground"
-											: "text-background"),
-								)}
-							>
-								{MODES[m].label}
-							</button>
-						))}
-					</fieldset>
-
-					<div className="mt-6 grid">
-						{(Object.keys(MODES) as Mode[]).map((m) => (
-							<ul
-								key={m}
-								aria-hidden={mode !== m}
-								className={cn(
-									"col-start-1 row-start-1 space-y-2.5 text-[15px] transition-opacity duration-200 ease-out-strong",
-									mode === m ? "opacity-100" : "pointer-events-none opacity-0",
-								)}
-							>
-								{MODES[m].points.map((point) => (
-									<li key={point} className="flex items-start gap-3">
-										<span
-											className={cn(
-												"mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full",
-												m === "with"
-													? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
-													: "bg-red-500/10 text-red-700 dark:text-red-400",
-											)}
-										>
-											{m === "with" ? (
-												<Check className="size-3" strokeWidth={3} aria-hidden />
-											) : (
-												<X className="size-3" strokeWidth={3} aria-hidden />
-											)}
-										</span>
-										<span className="text-muted-foreground">{point}</span>
-									</li>
-								))}
-							</ul>
-						))}
-					</div>
-				</div>
-
-				<CodeFrame
-					filename={CODE[variant].file}
-					aside={
-						<span
-							className={cn(
-								"inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors duration-200",
-								mode === "with"
-									? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
-									: "bg-red-500/10 text-red-700 dark:text-red-300",
-							)}
+			<div className="mt-5 grid lg:mt-12 lg:grid-cols-2 lg:gap-6">
+				{MODE_IDS.map((m) => (
+					<div
+						key={m}
+						className={cn(
+							"flex min-w-0 flex-col transition-[opacity,visibility] duration-200 ease-out-strong max-lg:col-start-1 max-lg:row-start-1",
+							// `invisible` also takes it from the tab order and screen readers.
+							mode !== m && "max-lg:invisible max-lg:opacity-0",
+						)}
+					>
+						<h3 className="mb-3 text-[15px] font-semibold tracking-tight max-lg:sr-only">
+							{MODES[m].label}
+						</h3>
+						<CodeFrame
+							filename={CODE[variant].file}
+							className="flex-1 lg:shadow-md"
+							aside={
+								<span
+									className={cn(
+										"inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium",
+										m === "with"
+											? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+											: "bg-red-500/10 text-red-700 dark:text-red-300",
+									)}
+								>
+									{m === "with" ? "Compiles. Correct." : "Compiles. Broken."}
+								</span>
+							}
 						>
-							{mode === "with" ? "Compiles. Correct." : "Compiles. Broken."}
-						</span>
-					}
-				>
-					<div className="grid overflow-x-auto overscroll-x-contain">
-						{(Object.keys(MODES) as Mode[]).map((m) => (
-							<pre
-								key={m}
-								aria-hidden={mode !== m}
-								className={cn(
-									"col-start-1 row-start-1 p-4 font-mono text-[11.5px] leading-[1.75] transition-opacity sm:p-6 sm:text-[12.5px] duration-200 ease-out-strong",
-									mode === m ? "opacity-100" : "pointer-events-none opacity-0",
-								)}
-							>
+							<pre className="overflow-x-auto overscroll-x-contain p-4 font-mono text-[11.5px] leading-[1.75] sm:p-6 sm:text-[12.5px]">
 								<code>
 									<Highlighted lines={TOKENIZED[variant][m]} />
 								</code>
 							</pre>
-						))}
+						</CodeFrame>
+						<ul className="mt-5 grid gap-2.5 text-[15px] xl:text-base">
+							{MODES[m].points.map((point) => (
+								<li key={point} className="flex items-start gap-3">
+									<span
+										className={cn(
+											"mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full",
+											m === "with"
+												? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-400"
+												: "bg-red-500/10 text-red-700 dark:text-red-400",
+										)}
+									>
+										{m === "with" ? (
+											<Check className="size-3" strokeWidth={3} aria-hidden />
+										) : (
+											<X className="size-3" strokeWidth={3} aria-hidden />
+										)}
+									</span>
+									<span className="text-muted-foreground">{point}</span>
+								</li>
+							))}
+						</ul>
 					</div>
-				</CodeFrame>
+				))}
 			</div>
 		</Section>
 	);

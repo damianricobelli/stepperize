@@ -5,6 +5,8 @@ import { ArrowRight, Check } from "lucide-react";
 import type { ReactNode } from "react";
 import type { DocsFramework } from "@/lib/frameworks";
 import { cn } from "@/lib/utils";
+import { Highlighted, type Token, tokenize } from "./code";
+import { CopyButton } from "./copy-button";
 import { docPath, useFramework } from "./framework-choice";
 import { C, F, K, P, S, Section, SectionHeading, T } from "./shared";
 
@@ -226,10 +228,7 @@ export function Features() {
 
 	return (
 		<Section className="border-t">
-			<SectionHeading
-				eyebrow="Built for production"
-				title="Small API. Every edge covered."
-			>
+			<SectionHeading title="Small API. Every edge covered.">
 				One typed definition powers navigation, rendering, validation and state,
 				without dictating a single line of your markup.
 			</SectionHeading>
@@ -285,6 +284,26 @@ export function Features() {
 					)}
 					.
 				</Cell>
+
+				<Cell
+					title="Save it, resume it"
+					doc={docPath(framework, "persistence")}
+					visual={<ResumeVisual lines={RESUME[framework]} />}
+				>
+					The whole flow is one plain JSON snapshot: the step, the path taken
+					and the data. Keep it anywhere and start from it later.
+				</Cell>
+
+				<Cell
+					className="lg:col-span-2"
+					title="Your coding agent knows it too"
+					href="/llms.txt"
+					visual={<AgentVisual />}
+				>
+					The agent skill teaches the v9 API and its rules, in every framework.
+					Each docs page is also Markdown: add <InlineCode>.md</InlineCode> to
+					its URL.
+				</Cell>
 			</div>
 		</Section>
 	);
@@ -309,32 +328,47 @@ function tag(owner: string, name: string) {
 	);
 }
 
+/**
+ * A picture over a title, a text and a link. Two rows of the page's grid, so
+ * the titles of neighbours line up whatever the height of their pictures.
+ */
 function Cell({
 	title,
 	badge,
-	doc,
 	visual,
 	className,
 	children,
+	...link
 }: {
 	title: string;
 	badge?: string;
-	doc: string;
 	visual: ReactNode;
 	className?: string;
 	children: ReactNode;
-}) {
+} & ({ doc: string } | { href: string })) {
+	const more = (
+		<>
+			Learn more<span className="sr-only"> about {title}</span>
+			<ArrowRight
+				className="size-3.5 transition-transform duration-200 ease-out-strong group-hover:translate-x-0.5"
+				aria-hidden
+			/>
+		</>
+	);
+	const moreClass =
+		"hit-44 mt-auto inline-flex items-center gap-1 self-start rounded text-sm font-medium text-foreground/80 outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring";
+
 	return (
 		<article
 			className={cn(
-				"group flex flex-col overflow-hidden rounded-3xl border bg-card shadow-xs",
+				"group row-span-2 grid grid-rows-subgrid gap-y-0 overflow-hidden rounded-3xl border bg-card shadow-xs",
 				className,
 			)}
 		>
-			<div className="relative flex min-h-44 flex-1 items-center justify-center overflow-hidden border-b bg-muted/30 p-4 sm:min-h-52 sm:p-6">
+			<div className="relative flex min-h-36 min-w-0 items-center justify-center overflow-hidden border-b bg-muted/30 p-4 sm:min-h-52 sm:p-6">
 				{visual}
 			</div>
-			<div className="p-5 sm:p-6">
+			<div className="flex flex-col p-5 sm:p-6">
 				<div className="flex items-center gap-2">
 					<h3 className="text-base font-semibold tracking-tight">{title}</h3>
 					{badge && (
@@ -343,20 +377,22 @@ function Cell({
 						</span>
 					)}
 				</div>
-				<p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+				<p className="mt-2 mb-4 text-sm leading-relaxed text-muted-foreground">
 					{children}
 				</p>
-				<Link
-					to="/docs/$"
-					params={{ _splat: doc }}
-					className="hit-44 mt-4 inline-flex items-center gap-1 rounded text-sm font-medium text-foreground/80 outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-				>
-					Learn more<span className="sr-only"> about {title}</span>
-					<ArrowRight
-						className="size-3.5 transition-transform duration-200 ease-out-strong group-hover:translate-x-0.5"
-						aria-hidden
-					/>
-				</Link>
+				{"doc" in link ? (
+					<Link
+						to="/docs/$"
+						params={{ _splat: link.doc }}
+						className={moreClass}
+					>
+						{more}
+					</Link>
+				) : (
+					<a href={link.href} className={moreClass}>
+						{more}
+					</a>
+				)}
 			</div>
 		</article>
 	);
@@ -380,7 +416,7 @@ function MiniEditor({
 	return (
 		<div
 			className={cn(
-				"w-full max-w-md rounded-xl border bg-card font-mono text-[12px] leading-[1.7] shadow-lg",
+				"w-full max-w-md rounded-xl border bg-card font-mono text-[12px] leading-[1.7] shadow-lg [font-variant-ligatures:none]",
 				className,
 			)}
 		>
@@ -508,14 +544,11 @@ function OwnershipVisual({
 	return (
 		<MiniEditor className="divide-y">
 			{rows.map((row) => (
-				<div
-					key={row.note}
-					className="flex items-center justify-between gap-3 px-4 py-2"
-				>
-					<span className="truncate">{row.code}</span>
-					<span className="hidden shrink-0 font-sans text-[11px] text-muted-foreground sm:inline">
+				<div key={row.note} className="px-4 py-2">
+					<span className="block font-sans text-[11px] leading-4 text-muted-foreground">
 						{row.note}
 					</span>
+					<span className="block truncate text-[11.5px]">{row.code}</span>
 				</div>
 			))}
 		</MiniEditor>
@@ -593,5 +626,70 @@ function FormsVisual({ fields }: { fields: string[] }) {
 				</li>
 			))}
 		</ul>
+	);
+}
+
+/* How each framework hands a saved snapshot to a flow, and hears of a new one. */
+const resume = (open: string): Token[][] =>
+	tokenize(`${open}{
+  snapshot: saved,
+  onChange: (snapshot) => save(snapshot),
+});`);
+const hook = resume("const stepper = checkout.useStepper(");
+const core = resume("const flow = createStepper(steps, ");
+const RESUME: Record<DocsFramework, Token[][]> = {
+	react: hook,
+	vue: hook,
+	svelte: hook,
+	solid: hook,
+	angular: resume("readonly stepper = checkout.injectStepper("),
+	lit: resume("stepper = checkout.controller(this, "),
+	html: core,
+	core,
+};
+
+function ResumeVisual({ lines }: { lines: Token[][] }) {
+	return (
+		<MiniEditor className="overflow-hidden">
+			<pre className="overflow-x-auto px-4 py-3 text-[11.5px]">
+				<code>
+					<Highlighted lines={lines} />
+				</code>
+			</pre>
+			<p className="truncate border-t bg-muted/40 px-4 py-2 text-[11px] text-muted-foreground">
+				<P>{"{ "}</P>step<P>:</P> <S>"payment"</S>
+				<P>,</P> data<P>:</P> <P>{"{…}"}</P>
+				<P>{", … }"}</P>
+			</p>
+		</MiniEditor>
+	);
+}
+
+/** Installs `skills/stepperize` from the repository. */
+const SKILL_COMMAND = "npx skills add damianricobelli/stepperize";
+
+function AgentVisual() {
+	return (
+		<div className="flex w-full max-w-lg flex-col items-center gap-4">
+			<div className="flex w-full items-center gap-2 rounded-xl border bg-card py-1.5 pr-1.5 pl-4 font-mono text-[12px] shadow-lg sm:text-[13px]">
+				<code className="min-w-0 flex-1 py-1 [overflow-wrap:anywhere]">
+					<span className="text-muted-foreground select-none">$ </span>
+					{SKILL_COMMAND}
+				</code>
+				<CopyButton text={SKILL_COMMAND} label="skill command" />
+			</div>
+			<ul className="flex flex-wrap justify-center gap-2 font-mono">
+				{["SKILL.md", "llms.txt", "llms-full.txt", "docs/**/*.md"].map(
+					(file) => (
+						<li
+							key={file}
+							className="rounded-full border bg-card px-3 py-1 text-xs shadow-xs"
+						>
+							{file}
+						</li>
+					),
+				)}
+			</ul>
+		</div>
 	);
 }

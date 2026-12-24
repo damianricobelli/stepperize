@@ -1,7 +1,6 @@
 "use client";
 
-import { Check, Copy } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { FrameworkIcon } from "@/components/framework-icon";
 import {
 	Select,
@@ -11,6 +10,7 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { CopyButton } from "./copy-button";
 import {
 	CHOICE_LABELS,
 	CHOICES,
@@ -48,22 +48,9 @@ const MANAGER_IDS = Object.keys(MANAGERS) as Manager[];
 export function InstallTabs({ className }: { className?: string }) {
 	const [manager, setManager] = useState<Manager>("npm");
 	const framework = useFramework();
-	const [copied, setCopied] = useState(false);
-	const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 	const pkg = PACKAGES.find((entry) => entry.id === framework) ?? PACKAGES[0];
 	const cmd = `${MANAGERS[manager]} ${pkg.package}`;
 	const activeIndex = MANAGER_IDS.indexOf(manager);
-
-	const copy = async () => {
-		try {
-			await navigator.clipboard.writeText(cmd);
-			setCopied(true);
-			clearTimeout(resetTimer.current);
-			resetTimer.current = setTimeout(() => setCopied(false), 1600);
-		} catch {
-			/* clipboard unavailable */
-		}
-	};
 
 	return (
 		<div
@@ -135,31 +122,34 @@ export function InstallTabs({ className }: { className?: string }) {
 					<span className="text-muted-foreground select-none">$ </span>
 					{cmd}
 				</code>
-				<button
-					type="button"
-					onClick={copy}
-					aria-label={copied ? "Copied" : "Copy install command"}
-					className="pressable relative inline-flex size-8 shrink-0 pointer-coarse:size-10 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-				>
-					<Copy
-						aria-hidden
-						className={cn(
-							"size-3.5 transition-[opacity,transform,filter] duration-200 ease-out-strong",
-							copied && "scale-50 opacity-0 blur-[2px]",
-						)}
-					/>
-					<Check
-						aria-hidden
-						className={cn(
-							"absolute size-3.5 text-emerald-500 transition-[opacity,transform,filter] duration-200 ease-out-strong",
-							!copied && "scale-50 opacity-0 blur-[2px]",
-						)}
-					/>
-				</button>
-				<span className="sr-only" aria-live="polite">
-					{copied ? "Install command copied" : ""}
-				</span>
+				<CopyButton text={cmd} label="install command" />
 			</div>
+		</div>
+	);
+}
+
+/**
+ * The same install on one line, for the hero: it sits next to the main button
+ * and follows the framework picked under it. The package managers are in the
+ * full version at the end of the page.
+ */
+export function InstallCommand({ className }: { className?: string }) {
+	const framework = useFramework();
+	const pkg = PACKAGES.find((entry) => entry.id === framework) ?? PACKAGES[0];
+	const cmd = `${MANAGERS.npm} ${pkg.package}`;
+
+	return (
+		<div
+			className={cn(
+				"flex h-11 items-center gap-2 rounded-lg border bg-card pr-1.5 pl-4 text-left shadow-xs",
+				className,
+			)}
+		>
+			<code className="min-w-0 flex-1 truncate font-mono text-[13px]">
+				<span className="text-muted-foreground select-none">$ </span>
+				{cmd}
+			</code>
+			<CopyButton text={cmd} label="install command" />
 		</div>
 	);
 }
