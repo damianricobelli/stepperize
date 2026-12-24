@@ -76,7 +76,7 @@ export function HighlightedCode({
 						maxHeightClass,
 						surfaceClassName,
 					)}
-					// Highlighted markup comes from our own server-side Shiki call.
+					// Highlighted markup comes from our own server-side highlighter.
 					dangerouslySetInnerHTML={{ __html: html }}
 				/>
 			) : failed ? (

@@ -229,6 +229,8 @@ This repository is a pnpm workspace managed with Turbo.
   the same accessible primitives. See [`packages/svelte`](packages/svelte/README.md).
 - `packages/solid` - Solid binding: a reactive stepper, a provider and the
   same accessible primitives. See [`packages/solid`](packages/solid/README.md).
+  `packages/solid-v2` is its source for Solid 2, published inside it as
+  `@stepperize/solid/v2`.
 - `packages/angular` - Angular binding: a signals API and the same accessible
   primitives as standalone directives. See [`packages/angular`](packages/angular/README.md).
 - `packages/lit` - Lit binding: a reactive controller and the same accessible
@@ -239,7 +241,7 @@ This repository is a pnpm workspace managed with Turbo.
 
 ## Development
 
-Use Node.js 24.18.0 (`.nvmrc`) and pnpm 10.28.0 for development. The published React package still supports React 18 and 19.
+Use Node.js 24.24.0 (`.nvmrc`) and pnpm 10.28.0 for development. The published React package still supports React 18 and 19.
 
 ```bash
 nvm use

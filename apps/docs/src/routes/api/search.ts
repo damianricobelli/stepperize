@@ -9,14 +9,14 @@ import {
 import { source } from "@/lib/source";
 
 const server = createFromSource(source, {
-	buildIndex: (page) => ({
+	buildIndex: async (page) => ({
 		id: page.url,
 		title: page.data.title,
 		description: page.data.description,
 		url: page.url,
 		tag: pageSearchTags(page.slugs),
 		breadcrumbs: pageSearchBreadcrumbs(page.slugs),
-		structuredData: page.data.structuredData,
+		structuredData: await page.data.structuredData(),
 	}),
 });
 

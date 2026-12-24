@@ -14,11 +14,7 @@ import {
  */
 
 export type FieldGroup =
-	| "Text"
-	| "Number"
-	| "Choice"
-	| "Toggle"
-	| "Date & time";
+	"Text" | "Number" | "Choice" | "Toggle" | "Date & time";
 
 type FieldKind = {
 	label: string;

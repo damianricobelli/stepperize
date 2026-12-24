@@ -1,9 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { dynamic } from "fumadocs-mdx/runtime/dynamic";
+import { defineDocs } from "fumadocs-mdx/macro";
 import { describe, expect, it } from "vitest";
-import * as config from "../../../source.config";
 import { toPlainMarkdown } from "../llms-markdown";
+import { source } from "../source";
 import {
 	compiledEditSource,
 	editableSource,
@@ -87,17 +87,13 @@ describe("framework content", () => {
 		};
 		remarkEditSource()(undefined, file);
 		expect(
-			compiledEditSource({
-				path: "docs/v9/vue/concepts/moves.mdx",
-				data: { _exports: file.data },
+			compiledEditSource("docs/v9/vue/concepts/moves.mdx", {
+				_exports: file.data,
 			}),
 		).toBe("content/shared/concepts/moves.mdx");
-		expect(
-			compiledEditSource({
-				path: "docs/v9/vue/index.mdx",
-				data: { _exports: {} },
-			}),
-		).toBe("content/docs/docs/v9/vue/index.mdx");
+		expect(compiledEditSource("docs/v9/vue/index.mdx", { _exports: {} })).toBe(
+			"content/docs/docs/v9/vue/index.mdx",
+		);
 	});
 
 	it("keeps or drops prose for a framework", () => {
@@ -162,13 +158,12 @@ function frameworkSamples(text: string) {
 	return samples;
 }
 
-describe("shared concept pages", async () => {
+// Compiled by the fumadocs-mdx Vite plugin, with the options of `source.config.ts`.
+const fixtures = defineDocs({ dir: "src/lib/mdx/fixtures" });
+
+describe("shared concept pages", () => {
 	const pages = sharedPages();
-	const compiler = await dynamic(config, {
-		environment: "dynamic",
-		configPath: "source.config.ts",
-		outDir: ".source",
-	});
+	const compiled = new Map(source.getPages().map((page) => [page.path, page]));
 
 	it("are included by every framework that lists them", () => {
 		expect(
@@ -179,24 +174,21 @@ describe("shared concept pages", async () => {
 		).toEqual(["angular", "lit", "react", "solid", "svelte", "vue"]);
 	});
 
-	const compile = async (fullPath: string) => {
-		const [doc] = await compiler.doc("docs", "content/docs", [
-			{ info: { path: fullPath, fullPath }, data: {} },
-		]);
+	const markdownOf = async (
+		doc: { getText: (type: "processed") => Promise<string> } | undefined,
+	) => {
+		if (!doc) throw new Error("The page is not in the collection.");
 		return toPlainMarkdown(await doc.getText("processed"));
 	};
-	const fixture = (name: string) =>
-		fileURLToPath(
-			new URL(`./fixtures/docs/v9/html/${name}.mdx`, import.meta.url),
-		);
+	const fixture = (name: string) => `docs/v9/html/${name}.mdx`;
 
 	it("falls back to the core sample, and fails without one", async () => {
-		const markdown = await compile(fixture("fallback"));
+		const markdown = await markdownOf(fixtures.getPage(fixture("fallback")));
 		expect(markdown).toContain("createStepper");
 		expect(markdown).not.toContain("useStepper");
 		expect(markdown).toContain("Not for React.");
 		expect(markdown).not.toContain("Only React.");
-		// The build fails: run on its own, as a failed compile leaves fumadocs-mdx a stray rejection.
+		// The build fails: run on its own, as the collection would fail with it.
 		const tree = {
 			type: "root",
 			children: [
@@ -216,7 +208,7 @@ describe("shared concept pages", async () => {
 			],
 		};
 		const file = {
-			path: fixture("missing"),
+			path: `/site/content/docs/${fixture("missing")}`,
 			fail: (reason: string) => {
 				throw new Error(reason);
 			},
@@ -232,10 +224,7 @@ describe("shared concept pages", async () => {
 		const samples = frameworkSamples(readFileSync(`${root}${shared}`, "utf8"));
 		for (const { path, framework } of including) {
 			it(`${path}: the prose and only ${framework}'s code`, async () => {
-				const [doc] = await compiler.doc("docs", "content/docs", [
-					{ info: { path, fullPath: `${docs}/${path}` }, data: {} },
-				]);
-				const markdown = toPlainMarkdown(await doc.getText("processed"));
+				const markdown = await markdownOf(compiled.get(path)?.data);
 
 				expect(markdown).not.toMatch(
 					/<\/?Framework(Code|Only)|framework=|:framework/,

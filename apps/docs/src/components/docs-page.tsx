@@ -1,28 +1,17 @@
 import {
-	MarkdownCopyButton,
-	ViewOptionsPopover,
-} from "fumadocs-ui/layouts/docs/page";
-import {
 	DocsBody,
 	DocsDescription,
 	DocsPage,
 	DocsTitle,
-} from "fumadocs-ui/page";
-import type { ReactNode } from "react";
+	EditOnGitHub,
+	MarkdownCopyButton,
+	PageLastUpdate,
+	ViewOptionsPopover,
+} from "fumadocs-ui/layouts/docs/page";
+import { use } from "react";
+import { GITHUB_URL } from "@/components/site/brand";
+import { docsClient } from "@/lib/source";
 import { getMDXComponents } from "./mdx";
-import { GITHUB_URL } from "./site/brand";
-
-type ContentModule = {
-	default: (props: {
-		components?: ReturnType<typeof getMDXComponents>;
-	}) => ReactNode | Promise<ReactNode>;
-	frontmatter: {
-		title?: string;
-		description?: string;
-		full?: boolean;
-	};
-	toc?: unknown;
-};
 
 export type DocsPageProps = {
 	description?: string;
@@ -31,30 +20,24 @@ export type DocsPageProps = {
 	lastModified?: string | Date;
 	/** The page as markdown, to copy or to open in an assistant. */
 	markdownUrl: string;
+	/** The page's file, relative to `content/docs`: its content is loaded by it. */
+	path: string;
 	title: string;
-	toc?: unknown;
 };
 
-export function renderDocsPage(content: ContentModule, props: DocsPageProps) {
-	const MDX = content.default as (props: {
-		components?: ReturnType<typeof getMDXComponents>;
-	}) => ReactNode;
-	const toc = content.toc ?? props.toc;
+export function DocsPageContent(props: DocsPageProps) {
+	const page = docsClient.getPage(props.path);
+	if (!page) throw new Error(`No compiled content for ${props.path}`);
+	// The route's loader preloaded it, so this does not suspend on navigation.
+	const { body: MDX, toc } = use(page.load());
 
 	return (
 		<DocsPage
-			editOnGithub={{
-				owner: "damianricobelli",
-				path: props.editPath,
-				repo: "stepperize",
-				sha: "main",
-			}}
-			full={props.full ?? content.frontmatter.full}
-			lastUpdate={props.lastModified ? new Date(props.lastModified) : undefined}
+			full={props.full}
 			tableOfContent={{
 				style: "clerk",
 			}}
-			toc={toc as never}
+			toc={toc}
 		>
 			<DocsTitle>{props.title}</DocsTitle>
 			<DocsDescription className="mb-0">{props.description}</DocsDescription>
@@ -68,6 +51,12 @@ export function renderDocsPage(content: ContentModule, props: DocsPageProps) {
 			<DocsBody>
 				<MDX components={getMDXComponents()} />
 			</DocsBody>
+			<div className="flex flex-row flex-wrap items-center justify-between gap-4 empty:hidden">
+				<EditOnGitHub href={`${GITHUB_URL}/blob/main/${props.editPath}`} />
+				{props.lastModified && (
+					<PageLastUpdate date={new Date(props.lastModified)} />
+				)}
+			</div>
 		</DocsPage>
 	);
 }

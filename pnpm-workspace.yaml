@@ -3,19 +3,19 @@ packages:
   - packages/*
 
 catalog:
-  '@types/react': ^19.3.0
+  '@types/react': ^19.3.4
   '@types/react-dom': ^19.3.0
   '@typescript/native': npm:typescript@7.0.2
-  '@vitejs/plugin-react': ^6.3.0
-  '@vitest/browser-playwright': ^5.1.0
-  playwright: ^1.65.0
+  '@vitejs/plugin-react': ^6.4.0
+  '@vitest/browser-playwright': ^5.1.2
+  playwright: ^1.66.1
   react: ^19.3.1
   react-dom: ^19.3.1
   terser: ^5.48.0
   tsup: ^9.0.0
-  typescript: ^7.0.2
-  vite: ^8.3.8
-  vitest: ^5.1.0
+  typescript: ^7.1.2
+  vite: ^8.4.5
+  vitest: ^5.1.2
   vitest-browser-react: ^2.3.0
 
 catalogs:
@@ -24,13 +24,13 @@ catalogs:
 
 minimumReleaseAge: 0
 
+onlyBuiltDependencies:
+  - esbuild
+  - msw
+
 # The Angular Vite plugin imports `typescript` without declaring it, so it would
 # resolve to the hoisted TypeScript 7, whose JavaScript entry has no compiler API.
 packageExtensions:
   '@analogjs/vite-plugin-angular':
     dependencies:
       typescript: npm:@typescript/typescript6@6.0.2
-
-onlyBuiltDependencies:
-  - esbuild
-  - msw

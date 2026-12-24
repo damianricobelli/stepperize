@@ -26,15 +26,15 @@
 		"test:consumer-types": "node scripts/test-consumer-types.mjs"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.7",
-		"@changesets/changelog-github": "1.0.1",
-		"@changesets/cli": "^3.0.3",
-		"turbo": "2.11.11",
+		"@biomejs/biome": "2.6.12",
+		"@changesets/changelog-github": "2.0.1",
+		"@changesets/cli": "^3.2.0",
+		"turbo": "2.11.17",
 		"typescript": "catalog:"
 	},
 	"packageManager": "pnpm@10.28.0",
 	"engines": {
-		"node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+		"node": "^24.22.0 || >=26.9.0"
 	},
 	"pnpm": {
 		"onlyBuiltDependencies": [

@@ -1,0 +1,116 @@
+---
+title: Solid 2
+description: Use Stepperize with Solid 2 from its own entry point, and what changes in your code.
+---
+
+Solid 2 has other imports and other primitives than Solid 1, so one build cannot
+serve both. The same package has one entry point for each:
+
+| | Solid 1.9 | Solid 2 |
+| --- | --- | --- |
+| Everything | `@stepperize/solid` | `@stepperize/solid/v2` |
+| [Without the components](/docs/v9/solid/installation#the-stepper-without-the-components) | `@stepperize/solid/headless` | `@stepperize/solid/v2/headless` |
+
+```bash
+npm install @stepperize/solid solid-js @solidjs/web
+```
+
+```tsx title="Checkout.tsx"
+import { defineStepper } from "@stepperize/solid/v2";
+
+const { Stepper } = defineStepper([
+  { id: "shipping", title: "Shipping" },
+  { id: "payment", title: "Payment" },
+]);
+
+export function Checkout() {
+  return (
+    <Stepper.Root aria-label="Checkout">
+      <Stepper.List>
+        {(_step) => (
+          <Stepper.Item>
+            <Stepper.Trigger>
+              <Stepper.Title />
+            </Stepper.Trigger>
+          </Stepper.Item>
+        )}
+      </Stepper.List>
+      <Stepper.Content step="shipping">Where to?</Stepper.Content>
+      <Stepper.Content step="payment">How do you pay?</Stepper.Content>
+      <Stepper.Prev>Back</Stepper.Prev>
+      <Stepper.Next>Continue</Stepper.Next>
+    </Stepper.Root>
+  );
+}
+```
+
+`defineStepper`, `useStepper`, `Provider`, `useStepperContext`, `useStep` and
+every primitive are the same. The rest of these pages apply as they are, except
+for what Solid itself changed.
+
+<Callout type="warn">
+Import from one entry only. `@stepperize/solid` loads `solid-js/web`, which
+Solid 2 does not have, so it fails to build there.
+</Callout>
+
+## Moving from Solid 1
+
+1. Move the app to Solid 2.
+2. Change `@stepperize/solid` to `@stepperize/solid/v2` in your imports.
+3. Update your own code where these pages use an API Solid 2 replaced:
+
+| These pages | In Solid 2 |
+| --- | --- |
+| `splitProps(props, ["tone"])` | `omit(props, "tone")`, and read `props.tone` |
+| `createEffect(on(source, run, { defer: true }))` | `createEffect(source, run, { defer: true })` |
+| `onMount(run)` | `onSettled(run)` |
+| `classList={{ done: isDone() }}` | `class={{ done: isDone() }}` |
+| `<Suspense>`, `<ErrorBoundary>` | `<Loading>`, `<Errored>` |
+| `createStore` from `solid-js/store` | `createStore` from `solid-js` |
+| `render`, `renderToString` from `solid-js/web` | From `@solidjs/web` |
+| `renderToStringAsync(app)` | `await renderToStream(app)` |
+| `vite-plugin-solid` | `@solidjs/vite-plugin` |
+
+Check that your router and your form library support Solid 2 before moving.
+
+## Rendering your own element
+
+Take your own props out with `omit`, and spread the rest, `ref` included:
+
+```tsx
+import type { JSX } from "@solidjs/web";
+import { omit } from "solid-js";
+
+function MyButton(props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & { tone?: "primary" }) {
+  const rest = omit(props, "tone");
+  return <button class={props.tone === "primary" ? "btn btn-primary" : "btn"} {...rest} />;
+}
+
+<Stepper.Next as={MyButton} tone="primary">Continue</Stepper.Next>
+```
+
+## Signals change in the next microtask
+
+Solid 2 applies a write to a signal in the next microtask. The flow does not
+make you wait for it: in a handler, `stepper` always reads where the flow is
+now.
+
+```tsx
+async function submit() {
+  await stepper.next();
+  console.log(stepper.current.id); // the new step
+}
+```
+
+Your own signals do wait. An option or a callback that you change in the same
+handler as the move reaches the flow after `flush()`:
+
+```tsx
+import { flush } from "solid-js";
+
+setGuarded(true);
+flush();
+await stepper.next(); // runs with the new option
+```
+
+In a test, call `flush()` too before you read the DOM right after a write.

@@ -2,7 +2,7 @@
 
 > Type-safe multi-step flows (wizards, multi-step forms, onboarding, checkout) from one definition. `@stepperize/core` is the state machine, with no framework; bindings for React (the main one), Vue, Svelte, Solid, Angular, Lit and plain HTML wrap it with the same API and unstyled, accessible primitives. This is v9.
 
-Packages: `@stepperize/react` (React 18 and 19), `@stepperize/vue` (Vue 3.5+), `@stepperize/svelte` (Svelte 5), `@stepperize/solid`, `@stepperize/angular`, `@stepperize/lit`, `@stepperize/core` (and `@stepperize/core/dom` for plain HTML). Use the package of the project's framework. Everything below is the same in every binding unless a line says otherwise; examples are React.
+Packages: `@stepperize/react` (React 18 and 19), `@stepperize/vue` (Vue 3.5+), `@stepperize/svelte` (Svelte 5), `@stepperize/solid` (Solid 1.9; on Solid 2 import from `@stepperize/solid/v2`), `@stepperize/angular`, `@stepperize/lit`, `@stepperize/core` (and `@stepperize/core/dom` for plain HTML). Use the package of the project's framework. Everything below is the same in every binding unless a line says otherwise; examples are React.
 
 ## Definition
 

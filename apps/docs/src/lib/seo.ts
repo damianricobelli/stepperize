@@ -995,6 +995,11 @@ export const DOC_KEYWORDS: Record<string, readonly string[]> = {
 		"@stepperize/solid",
 		"SolidJS wizard package",
 	],
+	"current/solid/solid-2": [
+		"solid 2 stepper",
+		"@stepperize/solid/v2",
+		"migrate to solid 2",
+	],
 	"current/solid/first-stepper": [
 		"Solid stepper tutorial",
 		"SolidJS multi-step example",

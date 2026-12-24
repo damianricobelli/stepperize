@@ -16,7 +16,7 @@ Check `package.json` first. Use the binding of the framework the project already
 | React 18, 19 | `@stepperize/react` | `checkout.useStepper(options?)` | https://www.stepperize.com/docs/v9/react/llms.txt |
 | Vue 3.5+ | `@stepperize/vue` | `checkout.useStepper(options?)`, no `.value` | https://www.stepperize.com/docs/v9/vue/llms.txt |
 | Svelte 5 | `@stepperize/svelte` | `checkout.useStepper(options?)` | https://www.stepperize.com/docs/v9/svelte/llms.txt |
-| Solid | `@stepperize/solid` | `checkout.useStepper(options?)` | https://www.stepperize.com/docs/v9/solid/llms.txt |
+| Solid 1.9 (Solid 2: `@stepperize/solid/v2`) | `@stepperize/solid` | `checkout.useStepper(options?)` | https://www.stepperize.com/docs/v9/solid/llms.txt |
 | Angular | `@stepperize/angular` | `checkout.injectStepper(options?)`, a signal: `stepper()` | https://www.stepperize.com/docs/v9/angular/llms.txt |
 | Lit | `@stepperize/lit` | `checkout.controller(this, options?)`, read `.value` | https://www.stepperize.com/docs/v9/lit/llms.txt |
 | Plain HTML | `@stepperize/core` | `createStepper(steps, options?)`, `bindStepper` from `@stepperize/core/dom` | https://www.stepperize.com/docs/v9/html/llms.txt |

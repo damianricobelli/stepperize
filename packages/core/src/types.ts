@@ -14,8 +14,7 @@ export interface StandardSchemaV1<Input = unknown, Output = Input> {
 
 export namespace StandardSchemaV1 {
 	export type Result<Output> =
-		| { readonly value: Output; readonly issues?: undefined }
-		| { readonly issues: ReadonlyArray<Issue> };
+		{ readonly value: Output; readonly issues?: undefined } | { readonly issues: ReadonlyArray<Issue> };
 	export interface Issue {
 		readonly message: string;
 		readonly path?: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }> | undefined;
