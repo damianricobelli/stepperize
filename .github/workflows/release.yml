@@ -37,14 +37,16 @@ jobs:
         run: pnpm turbo run build --filter="./packages/*"
 
       - name: Create Release Pull Request or Publish
-        uses: changesets/action@v1
+        # Keep the action's major in step with @changesets/cli: v1 only understands the output of CLI v2,
+        # so with CLI v3 it publishes to npm but never pushes the git tags or creates the GitHub releases.
+        uses: changesets/action@v2
         with:
-          version: pnpm ci:version
-          commit: "chore: new release"
-          title: "chore: new release"
-          publish: pnpm ci:release
+          version-script: pnpm ci:version
+          commit-message: "chore: new release"
+          pr-title: "chore: new release"
+          publish-script: pnpm ci:release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Trusted publishing cannot create a package that is not on npm yet. Set this secret for the
-          # first release of a new package; without it the action publishes with OIDC, as before.
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # Trusted publishing cannot create a package that is not on npm yet. Set the NPM_TOKEN secret for
+          # the first release of a new package; without it npm publishes with OIDC, and this keeps the
+          # placeholder that setup-node exports.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN || env.NODE_AUTH_TOKEN }}
